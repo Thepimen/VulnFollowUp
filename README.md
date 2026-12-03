@@ -111,6 +111,15 @@ Key backend variables defined in [`.env.example`](.env.example) (all mapped with
 
 ## 4. Database Setup (Reproducible SQL)
 
+### Option A — 1-Command Docker Compose (Recommended)
+[`docker-compose.yml`](docker-compose.yml) provisions **PostgreSQL 16** and automatically executes [`01_schema.sql`](database/schema/01_schema.sql) and [`02_seed_data.sql`](database/seed/02_seed_data.sql) on first boot (reading credentials and `POSTGRES_HOST_PORT` from `.env`):
+
+```bash
+docker compose up -d
+```
+*(Tip: if port `5432` is already occupied on your machine by another container, set `POSTGRES_HOST_PORT=5433` and `DB_URL=jdbc:postgresql://localhost:5433/vulnfollowup` in `.env` before running `docker compose up -d`; Spring Boot imports `.env` automatically).*
+
+### Option B — Native PostgreSQL (`psql`)
 Create the `vulnfollowup` PostgreSQL database and execute the schema and seed scripts in strict order:
 
 ```bash
@@ -122,11 +131,6 @@ psql -U postgres -d vulnfollowup -f database/schema/01_schema.sql
 
 # 3. Load synthetic seed (4 users, 5 DORA providers, 8 assets, 20 CVEs including VFU-0012)
 psql -U postgres -d vulnfollowup -f database/seed/02_seed_data.sql
-```
-
-*(Quick Docker alternative if PostgreSQL is not installed natively)*:
-```bash
-docker run --name vulnfollowup-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=vulnfollowup -p 5432:5432 -d postgres:16-alpine
 ```
 
 ---
