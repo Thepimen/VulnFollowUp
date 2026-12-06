@@ -2,7 +2,6 @@ package com.vulnfollowup.security;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,8 +21,11 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Filtro stateless de Spring Security que extrae el token Bearer JWT de la cabecera
- * {@code Authorization}, verifica su firma y expiración, y pobla el {@link SecurityContextHolder}
- * con la entidad {@link User} y su autoridad RBAC ({@code ROLE_ADMIN}, {@code ROLE_ANALYST} o {@code ROLE_VIEWER}).
+ * {@code Authorization}, verifica su firma, expiración y existencia/estado activo del
+ * usuario en la base de datos antes de poblar el {@link SecurityContextHolder}.
+ *
+ * <p>Si el usuario asociado al token no existe o está desactivado, limpia el contexto
+ * de seguridad y delega la respuesta {@code 401 Unauthorized} al punto de entrada configurado.</p>
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -49,21 +51,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(BEARER_PREFIX.length()).trim();
             try {
                 JwtTokenService.JwtClaims claims = jwtTokenService.validateAndParseClaims(token);
-                Optional<User> dbUser = userRepository.findByUsername(claims.username());
+                User principal = userRepository.findByUsername(claims.username())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Usuario asociado al token JWT no encontrado o revocado"));
 
-                User principal;
-                if (dbUser.isPresent()) {
-                    User existing = dbUser.get();
-                    if (!existing.isActive()) {
-                        throw new IllegalArgumentException("La cuenta de usuario está desactivada");
-                    }
-                    principal = existing;
-                } else {
-                    principal = new User();
-                    principal.setId(claims.userId());
-                    principal.setUsername(claims.username());
-                    principal.setRole(claims.role());
-                    principal.setActive(true);
+                if (!principal.isActive()) {
+                    throw new IllegalArgumentException("La cuenta de usuario está desactivada");
                 }
 
                 List<SimpleGrantedAuthority> authorities = List.of(
