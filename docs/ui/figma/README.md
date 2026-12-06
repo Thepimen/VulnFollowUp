@@ -1,7 +1,8 @@
 # VulnFollowUp — Prototipo Móvil de Alta Fidelidad (Figma)
 
 > **Módulos:** Desarrollo de Interfaces (DI) · Programación Multimedia y Dispositivos Móviles (PMDM) · Sostenibilidad Aplicada  
-> **Prototipo interactivo en Figma:** [Abrir diseño de VulnFollowUp en Figma](https://www.figma.com/design/cF3ZcVwcCMw283OEpzPa13/Sin-t%C3%ADtulo?node-id=0-1)
+> **Prototipo interactivo en Figma:** [Abrir diseño de VulnFollowUp en Figma](https://www.figma.com/design/cF3ZcVwcCMw283OEpzPa13/Sin-t%C3%ADtulo?node-id=0-1)  
+> **Archivo editable local (`.fig`):** [`diseño.fig`](dise%C3%B1o.fig) (importable directamente en Figma desde *File → Import*)
 
 ---
 
@@ -43,6 +44,7 @@ El prototipo interactivo móvil de **VulnFollowUp** consta de **9 pantallas** de
 
 | Archivo | Pantalla en Figma | Descripción |
 | :--- | :--- | :--- |
+| [`diseño.fig`](dise%C3%B1o.fig) | *Archivo completo* | Copia local editable del prototipo de 9 pantallas en formato nativo Figma (`.fig`). |
 | [`screens/01-acceso.png`](screens/01-acceso.png) | `01 · Acceso` | Inicio de sesión *glassmorphism* con soporte para acceso biométrico. |
 | [`screens/02-inicio.png`](screens/02-inicio.png) | `02 · Inicio` | Panel de KPIs, distribución de severidades en donut y actividad reciente. |
 | [`screens/03-informes.png`](screens/03-informes.png) | `03 · Informes` | Listado filtrable de vulnerabilidades y acceso a exportación. |
