@@ -32,8 +32,10 @@ desktop.ini
 *.key
 *.cert
 *.pfx
+*.p12
 *.jks
 *.keystore
+backend/keystore/
 
 # ------------------------------------------
 # IDEs and Editors
