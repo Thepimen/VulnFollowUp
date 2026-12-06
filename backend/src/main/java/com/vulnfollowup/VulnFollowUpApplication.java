@@ -2,13 +2,14 @@ package com.vulnfollowup;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 
 /**
  * Clase principal de arranque del backend de VulnFollowUp.
- * Desde aquí se inicia el contexto de Spring Boot, la conexión a la base de datos
- * y la validación de las entidades JPA con Hibernate.
+ * Excluye {@link UserDetailsServiceAutoConfiguration} porque la autenticación es 100 % stateless
+ * basada en JWT Bearer y tabla {@code users} (elimina el aviso de contraseña autogenerada).
  */
-@SpringBootApplication
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class VulnFollowUpApplication {
 
     public static void main(String[] args) {
