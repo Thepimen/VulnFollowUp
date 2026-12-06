@@ -243,17 +243,21 @@ The SQL seed (`database/seed/02_seed_data.sql`) provisions 4 synthetic accounts 
 | `GET` | `/api/reports/export` | `ADMIN`, `ANALYST` | Generate `CSV` or `HTML` executive report via OS `ProcessBuilder`. |
 
 ### Automated Backend Tests (JUnit 5 & Testcontainers)
- SSL is automatically disabled in the `test` profile (`server.ssl.enabled=false`) so the full suite runs reproducibly without requiring a local `.p12` keystore:
+SSL is automatically disabled in the `test` profile (`server.ssl.enabled=false`) so the unit, security, controller and PSP concurrency suite runs reproducibly **without requiring Docker or a local `.p12` keystore**:
 ```bash
 cd backend
 mvn test
 ```
-Includes unit validation, MockMvc RBAC checks (`401`/`403`), PostgreSQL 3NF integration & transactional rollback tests (`PostgresBackendIntegrationTest`), and deterministic `ReentrantLock`/`ExecutorService` race-condition verification (`PspConcurrencyAndProcessTest`).
+When **Docker Desktop** is running, execute the full PostgreSQL 16 integration suite (`PostgresBackendIntegrationTest` and `HttpApiPostgresIntegrationTest` with `open-in-view=false`) via the `integration` Maven profile:
+```bash
+cd backend
+mvn verify -Pintegration
+```
 
 ### Postman Collection (`backend/tests/`)
-1. Open **Postman** and import the collection and environment `.json` files located in `backend/tests/`.
+1. Open **Postman** and import [`backend/tests/VulnFollowUp_Hito60.postman_collection.json`](backend/tests/VulnFollowUp_Hito60.postman_collection.json) and [`backend/tests/VulnFollowUp_Local_HTTPS.postman_environment.json`](backend/tests/VulnFollowUp_Local_HTTPS.postman_environment.json).
 2. In **Postman -> Settings -> General**, turn **OFF** *"SSL certificate verification"* so Postman accepts the local `keytool` self-signed certificate on `https://localhost:8443`.
-3. Select the imported local HTTPS environment and run the collection to verify login across all 3 roles, asset/vulnerability CRUD, atomic JSON import/rollback (`data/vulnerabilities_seed.json` & `data/vulnerabilities_invalid_rollback_test.json`), and `401`/`403`/`400` security rejections.
+3. Select the **VulnFollowUp Local HTTPS (8443)** environment and run the collection to verify login across all 3 roles, negative RBAC (`401`/`403`), CVSS v3.1/v4.0 validation (`400`), comments/audit trail, 20-item atomic JSON import & `VFU-0094` rollback, `HostingSur S.L.` DORA risk report, and `ProcessBuilder` CSV/HTML exports.
 
 ---
 

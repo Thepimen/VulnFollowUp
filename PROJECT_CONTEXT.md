@@ -17,7 +17,7 @@
 - **Roles Permitidos**:
   1. `ADMIN`: Control total del sistema, gestión de usuarios, proveedores TIC y configuración global.
   2. `ANALYST`: Registro de vulnerabilidades, validación CVSS, vinculación de activos y cambios en el ciclo de vida.
-  3. `VIEWER`: Consulta de lectura en dashboards, inventarios y exportación de informes.
+  3. `VIEWER`: Consulta de solo lectura en dashboards, inventarios de activos, vulnerabilidades y estado de proveedores TIC (sin escritura ni exportación de informes ejecutivos; recibe `403 Forbidden` en `/api/reports/export`).
 - **Mecanismo de Contraseñas**:
   - Almacenamiento obligatorio con **hash criptográfico + salt aleatorio por usuario** (ej. BCrypt con factor de coste $\ge 12$ o Argon2id).
   - Queda terminantemente prohibido almacenar contraseñas en texto plano.
