@@ -201,6 +201,13 @@ export interface CvssAssessmentCreateRequest {
   justification?: string | null;
 }
 
+export interface BatchImportErrorDTO {
+  index: number;
+  internalCode: string;
+  field: string;
+  message: string;
+}
+
 export interface BatchImportResultDTO {
   jobId: string;
   status: string;
@@ -209,7 +216,7 @@ export interface BatchImportResultDTO {
   rolledBack: boolean;
   workerThreadsUsed: number;
   executionTimeMs: number;
-  errors: FieldIssueDTO[];
+  errors: BatchImportErrorDTO[];
 }
 
 export interface IctProviderDTO {
@@ -218,6 +225,7 @@ export interface IctProviderDTO {
   name: string;
   providedService: string;
   criticality: ProviderCriticality;
+  isCriticalThirdParty?: boolean;
   contractReference: string;
   contractStatus: ContractStatus | string;
   reviewDate: string;
@@ -234,6 +242,7 @@ export interface IctProviderUpsertRequest {
   name: string;
   providedService: string;
   criticality: ProviderCriticality;
+  isCriticalThirdParty?: boolean;
   contractReference: string;
   contractStatus: ContractStatus;
   reviewDate: string;

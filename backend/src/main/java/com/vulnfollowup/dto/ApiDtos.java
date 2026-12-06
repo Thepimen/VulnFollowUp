@@ -6,6 +6,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.vulnfollowup.exception.CvssCoherenceException;
 import com.vulnfollowup.model.enums.CvssSeverity;
 import com.vulnfollowup.model.enums.CvssVersion;
@@ -254,6 +256,7 @@ public final class ApiDtos {
             String name,
             String providedService,
             ProviderCriticality criticality,
+            @JsonProperty("isCriticalThirdParty") boolean isCriticalThirdParty,
             String contractReference,
             String contractStatus,
             LocalDate reviewDate,
@@ -271,6 +274,7 @@ public final class ApiDtos {
             @NotBlank @Size(min = 2, max = 120) String name,
             @NotBlank @Size(min = 5, max = 150) String providedService,
             @NotNull ProviderCriticality criticality,
+            @JsonProperty("isCriticalThirdParty") @JsonAlias("criticalThirdParty") Boolean isCriticalThirdParty,
             @NotBlank @Size(max = 100) String contractReference,
             @NotBlank String contractStatus,
             @NotNull LocalDate reviewDate,

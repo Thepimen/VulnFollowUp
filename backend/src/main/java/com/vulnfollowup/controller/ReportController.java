@@ -1,18 +1,24 @@
 package com.vulnfollowup.controller;
 
-import com.vulnfollowup.dto.ApiDtos.VulnerabilitySummaryDto;
-import com.vulnfollowup.model.Vulnerability;
-import com.vulnfollowup.model.enums.*;
-import com.vulnfollowup.service.*;
-import org.springframework.http.*;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
-
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.List;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.vulnfollowup.dto.ApiDtos.VulnerabilitySummaryDto;
+import com.vulnfollowup.model.enums.CvssSeverity;
+import com.vulnfollowup.model.enums.VulnerabilityStatus;
+import com.vulnfollowup.service.PspConcurrencyAndProcessService;
+import com.vulnfollowup.service.VulnerabilityService;
 
 /**
- * Controlador REST para la exportacion de informes ejecutivos CSV y HTML mediante ProcessBuilder (PSP).
+ * Controlador REST para la exportación de informes ejecutivos CSV y HTML mediante ProcessBuilder (PSP).
  */
 @RestController
 @RequestMapping("/api/reports")
@@ -30,7 +36,6 @@ public class ReportController {
     }
 
     @GetMapping("/export")
-    @Transactional(readOnly = true)
     public ResponseEntity<String> exportReport(
             @RequestParam(defaultValue = "CSV") String format,
             @RequestParam(required = false) String severity,
@@ -42,15 +47,7 @@ public class ReportController {
                 : null;
         VulnerabilityStatus stFilter = parseStatusFilter(status);
 
-        List<VulnerabilitySummaryDto> items = vulnService.findAllWithDetails().stream()
-                .filter(v -> sevFilter == null || v.getSeverity() == sevFilter)
-                .filter(v -> stFilter == null || v.getStatus() == stFilter)
-                .filter(v -> providerId == null || v.getAssetLinks().stream().anyMatch(link ->
-                        link.getAsset() != null
-                                && link.getAsset().getProvider() != null
-                                && Objects.equals(link.getAsset().getProvider().getId(), providerId)))
-                .map(VulnerabilityController::toSummaryDto)
-                .toList();
+        List<VulnerabilitySummaryDto> items = vulnService.findForExport(sevFilter, stFilter, providerId);
 
         String reportContent = pspService.generateReportViaOsProcess(format, items);
         boolean isHtml = "HTML".equalsIgnoreCase(format.trim());
