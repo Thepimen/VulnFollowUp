@@ -1,15 +1,21 @@
 package com.vulnfollowup.service;
 
-import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Proceso hijo independiente ejecutado por {@link ProcessBuilder} para generar informes
  * ejecutivos en formato CSV o HTML en un proceso aislado del sistema operativo (PSP 2.º DAM).
+ *
+ * <p>No depende de librerías externas (solo JDK estándar), por lo que puede lanzarse
+ * tanto desde clases descomprimidas como desde un fat-JAR ejecutable de Spring Boot.
+ * Neutraliza ataques de CSV Formula Injection (Excel/Calc) y XSS en HTML.</p>
  */
 public final class PspReportWorker {
 
@@ -80,23 +86,39 @@ public final class PspReportWorker {
         return sb.toString();
     }
 
-    private static String csvCell(String val) {
-        if (val == null) {
+    static String csvCell(String val) {
+        if (val == null || val.isEmpty()) {
             return "";
         }
-        if (val.contains(",") || val.contains("\"") || val.contains("\n")) {
-            return "\"" + val.replace("\"", "\"\"") + "\"";
+        String sanitized = neutralizeCsvFormula(val);
+        if (sanitized.contains(",") || sanitized.contains("\"")
+                || sanitized.contains("\n") || sanitized.contains("\r")) {
+            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
+        }
+        return sanitized;
+    }
+
+    /**
+     * Neutraliza CSV Formula Injection (DDE / Excel / LibreOffice Calc) anteponiendo un
+     * apóstrofo seguro a cualquier celda que comience por {@code =}, {@code +}, {@code -},
+     * {@code @}, tabulador o retorno de carro.
+     */
+    static String neutralizeCsvFormula(String val) {
+        char first = val.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + val;
         }
         return val;
     }
 
-    private static String htmlEscape(String val) {
+    static String htmlEscape(String val) {
         if (val == null) {
             return "";
         }
         return val.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
-                .replace("\"", "&quot;");
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }

@@ -57,9 +57,12 @@ public class ReportController {
         MediaType contentType = isHtml
                 ? new MediaType("text", "html", StandardCharsets.UTF_8)
                 : new MediaType("text", "csv", StandardCharsets.UTF_8);
+        String filename = isHtml ? "vulnfollowup-report.html" : "vulnfollowup-report.csv";
 
         return ResponseEntity.ok()
                 .contentType(contentType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .header("X-Content-Type-Options", "nosniff")
                 .body(reportContent);
     }
 
