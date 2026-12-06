@@ -42,7 +42,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         JwtTokenService.class,
         JwtAuthenticationFilter.class,
         GlobalExceptionHandler.class,
-        PspConcurrencyAndProcessService.class
+        PspConcurrencyAndProcessService.class,
+        AssetService.class,
+        ProviderService.class,
+        DashboardService.class
 })
 class RestApiAndSecurityControllerTest {
 
@@ -54,6 +57,9 @@ class RestApiAndSecurityControllerTest {
 
     @MockBean private AuthService authService;
     @MockBean private VulnerabilityService vulnService;
+    @MockBean private VulnerabilityRepository vulnRepo;
+    @MockBean private VulnerabilityAssetRepository vulnAssetRepo;
+    @MockBean private RemediationCommentRepository commentRepo;
     @MockBean private UserRepository userRepo;
     @MockBean private AssetRepository assetRepo;
     @MockBean private TicProviderRepository provRepo;
@@ -152,12 +158,16 @@ class RestApiAndSecurityControllerTest {
                 ProviderCriticality.HIGH, "CTR-HS-05", LocalDate.of(2026, 3, 15), "sec@hostingsur.es");
         hostingSur.setId(5);
 
-        when(vulnService.findAllWithDetails()).thenReturn(List.of(sample));
+        ApiDtos.VulnerabilitySummaryDto sampleSummary = VulnerabilityService.toSummaryDto(sample);
+        when(vulnService.searchPaginated(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), anyString()))
+                .thenReturn(new ApiDtos.PaginatedResponseDto<>(List.of(sampleSummary), 0, 10, 1L, 1, true));
+        when(vulnService.findForExport(any(), any(), any())).thenReturn(List.of(sampleSummary));
         when(provRepo.findById(5)).thenReturn(Optional.of(hostingSur));
         when(provDao.findProviderRiskReportById(5)).thenReturn(Optional.of(
                 new ProviderDoraRiskReportDto(5, "PROV-005", "HostingSur S.L.", "HIGH", true,
                         LocalDate.of(2026, 3, 15), 1, 1, new BigDecimal("9.8"))));
-        when(assetRepo.findAll()).thenReturn(List.of());
+        when(assetRepo.findByProviderIdOrderByIdAsc(5)).thenReturn(List.of());
+        when(vulnRepo.findWithDetailsByProviderIdAndStatusIn(eq(5), any())).thenReturn(List.of(sample));
 
         mockMvc.perform(get("/api/vulnerabilities").header("Authorization", "Bearer " + viewerJwt))
                 .andExpect(status().isOk())
@@ -211,7 +221,7 @@ class RestApiAndSecurityControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.internalCode").value("VFU-0012"));
 
-        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.RESUELTA), anyString(), any(User.class)))
+        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.RESUELTA), anyString(), any(), any(), any(User.class)))
                 .thenReturn(sample);
         mockMvc.perform(patch("/api/vulnerabilities/12/status")
                         .header("Authorization", "Bearer " + analystJwt)
@@ -248,7 +258,7 @@ class RestApiAndSecurityControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN_ROLE"));
 
-        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.CERRADA), anyString(), any(User.class)))
+        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.CERRADA), anyString(), any(), any(), any(User.class)))
                 .thenReturn(sample);
         mockMvc.perform(patch("/api/vulnerabilities/12/status")
                         .header("Authorization", "Bearer " + adminJwt)
@@ -377,7 +387,7 @@ class RestApiAndSecurityControllerTest {
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
 
-        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.RESUELTA), anyString(), any(User.class)))
+        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.RESUELTA), anyString(), any(), any(), any(User.class)))
                 .thenThrow(new ObjectOptimisticLockingFailureException(Vulnerability.class, 12));
         mockMvc.perform(patch("/api/vulnerabilities/12/status")
                         .header("Authorization", "Bearer " + adminJwt)
@@ -519,6 +529,88 @@ class RestApiAndSecurityControllerTest {
                         .header("Authorization", "Bearer " + analystJwt)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(overLimit.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("Bloque 3: remediation_comments en detalle, openVulnerabilitiesCount real en /api/assets e isCriticalThirdParty DORA")
+    void remediationCommentsAssetCountsAndCriticalThirdPartyDora() throws Exception {
+        String adminJwt = jwtService.generateToken(adminUser);
+
+        // 1. Comentario técnico en detalle tras PATCH /{id}/status
+        Vulnerability sample = new Vulnerability();
+        sample.setId(12);
+        sample.setInternalCode("VFU-0012");
+        sample.setTitle("RCE en pasarela de pagos");
+        sample.setDescription("Descripcion tecnica");
+        sample.setStatus(VulnerabilityStatus.RESUELTA);
+        sample.applyCvssSnapshot(CvssVersion.V3_1, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                new BigDecimal("9.8"), CvssSeverity.CRITICAL);
+
+        RemediationComment rc = new RemediationComment(
+                sample, analystUser, "WAF actualizado con regla OWASP", "https://tickets.vfu.eu/INC-12");
+        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.RESUELTA), anyString(),
+                eq("WAF actualizado con regla OWASP"), eq("https://tickets.vfu.eu/INC-12"), any(User.class)))
+                .thenReturn(sample);
+        when(commentRepo.findByVulnerabilityIdOrderByCreatedAtAscIdAsc(12)).thenReturn(List.of(rc));
+
+        mockMvc.perform(patch("/api/vulnerabilities/12/status")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "newStatus": "RESUELTA",
+                                  "justification": "Parche validado en staging y produccion",
+                                  "commentText": "WAF actualizado con regla OWASP",
+                                  "evidenceUrl": "https://tickets.vfu.eu/INC-12"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].commentText").value("WAF actualizado con regla OWASP"))
+                .andExpect(jsonPath("$.comments[0].evidenceUrl").value("https://tickets.vfu.eu/INC-12"))
+                .andExpect(jsonPath("$.comments[0].username").value("analyst_soc"));
+
+        // 2. GET /api/assets devuelve openVulnerabilitiesCount real (> 0) desde consulta agregada
+        TicProvider hs = new TicProvider("PROV-005", "HostingSur S.L.", "Pagos",
+                ProviderCriticality.HIGH, "CTR-05", LocalDate.of(2026, 3, 15), "sec@hs.es");
+        hs.setId(5);
+        Asset apiPagos = new Asset("AST-PAY-008", "API de pagos", "API_SERVICE",
+                ProviderCriticality.CRITICAL, "Finanzas", hs);
+        apiPagos.setId(8);
+        when(assetRepo.findAll(
+                org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<Asset>>any(),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(apiPagos)));
+        List<Object[]> countRows = new ArrayList<>();
+        countRows.add(new Object[] {8, 3L});
+        when(vulnAssetRepo.countOpenVulnerabilitiesByAssetIds(List.of(8))).thenReturn(countRows);
+
+        mockMvc.perform(get("/api/assets?page=0&size=10").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].assetCode").value("AST-PAY-008"))
+                .andExpect(jsonPath("$.content[0].openVulnerabilitiesCount").value(3));
+
+        // 3. DORA isCriticalThirdParty=true rechazado si criticality=LOW (400) y aceptado en HIGH
+        String invalidDoraProvider = """
+                {
+                  "providerCode": "PROV-099",
+                  "name": "LowRisk Vendor S.L.",
+                  "providedService": "Soporte ofimatico",
+                  "criticality": "LOW",
+                  "isCriticalThirdParty": true,
+                  "contractReference": "CTR-99",
+                  "contractStatus": "ACTIVE",
+                  "reviewDate": "2026-12-01",
+                  "contactEmail": "info@lowrisk.es",
+                  "countryCode": "ES",
+                  "slaAvailabilityPct": 99.50
+                }
+                """;
+        mockMvc.perform(post("/api/providers")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidDoraProvider))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }

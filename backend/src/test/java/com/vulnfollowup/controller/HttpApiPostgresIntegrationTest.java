@@ -61,7 +61,20 @@ class HttpApiPostgresIntegrationTest extends AbstractPostgresIntegrationTest {
         String analystToken = loginAndGetToken("analyst_soc", "AnalystSoc#2026!");
         String adminToken = loginAndGetToken("admin_dora", "AdminDora#2026!");
 
-        // 1. GET /api/vulnerabilities/{id} sobre VFU-0012 (serializa assets, assessments y auditTrail sin LIE)
+        // 1. GET /api/vulnerabilities?search=HostingSur (paginación SQL + búsqueda por proveedor)
+        mockMvc.perform(get("/api/vulnerabilities?search=HostingSur&page=0&size=5")
+                        .header("Authorization", "Bearer " + analystToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.internalCode == 'VFU-0012')]").isNotEmpty());
+
+        // 1b. GET /api/assets?search=API de pagos devuelve openVulnerabilitiesCount real (>= 1)
+        mockMvc.perform(get("/api/assets?search=API%20de%20pagos&page=0&size=5")
+                        .header("Authorization", "Bearer " + analystToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].assetCode").value("AST-PAY-008"))
+                .andExpect(jsonPath("$.content[0].openVulnerabilitiesCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        // 1c. GET /api/vulnerabilities/{id} sobre VFU-0012 (serializa assets, assessments, comments y auditTrail sin LIE)
         Integer vfu12Id = vulnerabilityRepository.findByInternalCode("VFU-0012").orElseThrow().getId();
         mockMvc.perform(get("/api/vulnerabilities/" + vfu12Id)
                         .header("Authorization", "Bearer " + analystToken))
@@ -120,12 +133,16 @@ class HttpApiPostgresIntegrationTest extends AbstractPostgresIntegrationTest {
                         .content("""
                                 {
                                   "newStatus": "RESUELTA",
-                                  "justification": "Parche desplegado y validado en preproduccion"
+                                  "justification": "Parche desplegado y validado en preproduccion",
+                                  "commentText": "Evidencia de despliegue verificada en pipeline CI/CD",
+                                  "evidenceUrl": "https://ci.vulnfollowup.eu/builds/201"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RESUELTA"))
-                .andExpect(jsonPath("$.resolvedAt").isNotEmpty());
+                .andExpect(jsonPath("$.resolvedAt").isNotEmpty())
+                .andExpect(jsonPath("$.comments[0].commentText").value("Evidencia de despliegue verificada en pipeline CI/CD"))
+                .andExpect(jsonPath("$.comments[0].evidenceUrl").value("https://ci.vulnfollowup.eu/builds/201"));
 
         // ANALYST bloqueado en CERRADA
         mockMvc.perform(patch("/api/vulnerabilities/" + createdId + "/status")
