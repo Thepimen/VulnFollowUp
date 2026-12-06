@@ -276,6 +276,8 @@ class RestApiAndSecurityControllerTest {
         mockMvc.perform(get("/api/reports/export?format=CSV")
                         .header("Authorization", "Bearer " + analystJwt))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"vulnfollowup-report.csv\""))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("VFU-0012")));
     }
 
@@ -413,5 +415,111 @@ class RestApiAndSecurityControllerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
                 .andExpect(jsonPath("$.message").value("Se ha producido un error interno inesperado"));
+    }
+
+    @Test
+    @DisplayName("POST /api/vulnerabilities/import usa ExecutorService, acepta camelCase/snake_case, limita a 500 y reporta rollback exacto")
+    void batchImportConcurrentValidationCamelCaseAndRollbackReport() throws Exception {
+        String analystJwt = jwtService.generateToken(analystUser);
+
+        // 1. Lote válido en camelCase (contrato OpenAPI) con wrapper { sourceFileName, items }
+        String camelCaseBatch = """
+                {
+                  "sourceFileName": "openapi-batch.json",
+                  "items": [
+                    {
+                      "internalCode": "VFU-0401",
+                      "cveId": "CVE-2026-90401",
+                      "title": "Fallo camelCase 1",
+                      "description": "Descripcion valida en formato OpenAPI camelCase",
+                      "cvssVersion": "3.1",
+                      "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                      "cvssScore": 9.8,
+                      "severity": "CRITICAL",
+                      "status": "ABIERTA",
+                      "affectedAssetIds": [8]
+                    },
+                    {
+                      "internalCode": "VFU-0402",
+                      "cveId": "CVE-2026-90402",
+                      "title": "Fallo camelCase 2",
+                      "description": "Segundo registro valido en formato OpenAPI camelCase",
+                      "cvssVersion": "4.0",
+                      "cvssVector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+                      "cvssScore": 9.3,
+                      "severity": "CRITICAL",
+                      "status": "ABIERTA",
+                      "affectedAssetIds": [8]
+                    }
+                  ]
+                }
+                """;
+        when(vulnService.importVulnerabilitiesFromJsonString(anyString(), any(User.class)))
+                .thenReturn(List.of(new Vulnerability(), new Vulnerability()));
+
+        mockMvc.perform(post("/api/vulnerabilities/import")
+                        .header("Authorization", "Bearer " + analystJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(camelCaseBatch))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMMITTED"))
+                .andExpect(jsonPath("$.rolledBack").value(false))
+                .andExpect(jsonPath("$.totalSubmitted").value(2))
+                .andExpect(jsonPath("$.insertedCount").value(2))
+                .andExpect(jsonPath("$.workerThreadsUsed").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        // 2. Lote corrupto (registro #2 incoherente) devuelve 400 + ROLLED_BACK_ON_ERROR + índice exacto
+        String corruptBatch = """
+                [
+                  {
+                    "internal_code": "VFU-0501",
+                    "title": "Registro valido 1",
+                    "description": "Descripcion valida 1",
+                    "cvss_version": "3.1",
+                    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                    "cvss_score": 9.8,
+                    "severity": "CRITICAL",
+                    "status": "ABIERTA",
+                    "affected_asset_ids": [8]
+                  },
+                  {
+                    "internal_code": "VFU-0094",
+                    "title": "Registro corrupto 2",
+                    "description": "Nota 9.8 con LOW",
+                    "cvss_version": "3.1",
+                    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                    "cvss_score": 9.8,
+                    "severity": "LOW",
+                    "status": "ABIERTA",
+                    "affected_asset_ids": [8]
+                  }
+                ]
+                """;
+
+        mockMvc.perform(post("/api/vulnerabilities/import")
+                        .header("Authorization", "Bearer " + analystJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corruptBatch))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("ROLLED_BACK_ON_ERROR"))
+                .andExpect(jsonPath("$.rolledBack").value(true))
+                .andExpect(jsonPath("$.insertedCount").value(0))
+                .andExpect(jsonPath("$.errors[0].index").value(2))
+                .andExpect(jsonPath("$.errors[0].internalCode").value("VFU-0094"));
+
+        // 3. Lote de 501 elementos rechazado con 400 (límite máximo 500)
+        StringBuilder overLimit = new StringBuilder("[");
+        for (int i = 0; i < 501; i++) {
+            if (i > 0) overLimit.append(',');
+            overLimit.append("{\"internal_code\":\"VFU-").append(1000 + i).append("\"}");
+        }
+        overLimit.append(']');
+
+        mockMvc.perform(post("/api/vulnerabilities/import")
+                        .header("Authorization", "Bearer " + analystJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(overLimit.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 }

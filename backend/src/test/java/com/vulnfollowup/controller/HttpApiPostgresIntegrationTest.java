@@ -203,7 +203,12 @@ class HttpApiPostgresIntegrationTest extends AbstractPostgresIntegrationTest {
                         .header("Authorization", "Bearer " + analystToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidBatchJson))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("ROLLED_BACK_ON_ERROR"))
+                .andExpect(jsonPath("$.rolledBack").value(true))
+                .andExpect(jsonPath("$.insertedCount").value(0))
+                .andExpect(jsonPath("$.errors[0].index").value(4))
+                .andExpect(jsonPath("$.errors[0].internalCode").value("VFU-0094"));
 
         assertEquals(countBeforeImport + 1, vulnerabilityRepository.count(),
                 "Tras fallo en lote corrupto no deben quedar filas insertadas a medias");
