@@ -614,4 +614,17 @@ class RestApiAndSecurityControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
+
+    @Test
+    @DisplayName("Bloque 4: Cabeceras HTTP de seguridad (nosniff, DENY, no-referrer, no-store y HSTS bajo HTTPS)")
+    void emitsHardenedHttpSecurityHeaders() throws Exception {
+        mockMvc.perform(get("/api/health").secure(true))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("Strict-Transport-Security",
+                        org.hamcrest.Matchers.containsString("max-age=31536000")));
+    }
 }

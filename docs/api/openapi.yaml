@@ -14,8 +14,8 @@ info:
     url: https://www.apache.org/licenses/LICENSE-2.0
 
 servers:
-  - url: http://localhost:8080
-    description: Local Development Server (Java Backend)
+  - url: https://localhost:8443
+    description: Local Development Server (Java Spring Boot HTTPS / PKCS12 TLS 1.3)
   - url: https://api.vulnfollowup.internal
     description: Production Enterprise Intranet Gateway (TLS 1.3 Enforced)
 
@@ -37,6 +37,28 @@ security:
   - BearerAuth: []
 
 paths:
+  /api/health:
+    get:
+      tags: [Authentication]
+      operationId: healthCheck
+      summary: Public backend liveness endpoint
+      security: []
+      responses:
+        '200':
+          description: Backend is operational
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    example: UP
+                  service:
+                    type: string
+                    example: vulnfollowup-backend
+
   /api/auth/login:
     post:
       tags: [Authentication]
@@ -254,6 +276,25 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+    delete:
+      tags: [Vulnerabilities]
+      operationId: deleteVulnerability
+      summary: Delete a vulnerability (strictly ADMIN and blocked if audit trail exists)
+      description: Restricted to `ADMIN`. Returns `400` if immutable `audit_logs` records exist.
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '204':
+          description: Vulnerability deleted
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /api/vulnerabilities/{id}/status:
     patch:
       tags: [Vulnerabilities]
@@ -324,10 +365,11 @@ paths:
       operationId: importVulnerabilitiesBatch
       summary: Execute concurrent batch import via ExecutorService with ACID transactional rollback protection
       description: >-
-        Restricted to `ADMIN` and `ANALYST`. Processes a JSON batch of vulnerabilities
+        Restricted to `ADMIN` and `ANALYST`. Processes a JSON batch of up to 500 vulnerabilities
+        (accepts both `camelCase` OpenAPI format and `snake_case` seed files via `@JsonAlias`)
         using `ExecutorService` validation threads and persists inside an ACID transaction.
         If any record violates CVSS coherence (e.g., `vulnerabilities_invalid_rollback_test.json`),
-        the entire transaction is rolled back (`rolledBack: true`).
+        the entire transaction is rolled back (`rolledBack: true`) with exact failing indices.
       requestBody:
         required: true
         content:
@@ -357,7 +399,7 @@ paths:
       tags: [Reports (PSP)]
       operationId: exportExecutiveReport
       summary: Generate and download an executive CSV or HTML report via OS ProcessBuilder
-      description: Restricted to `ADMIN` and `ANALYST`. Spawns an isolated OS process via `ProcessBuilder`.
+      description: Restricted to `ADMIN` and `ANALYST` (`VIEWER` receives `403 Forbidden`). Spawns an isolated OS process via `ProcessBuilder` with CSV Formula Injection neutralization and `Content-Disposition: attachment`.
       parameters:
         - name: format
           in: query
@@ -655,6 +697,14 @@ components:
           example: 3600
         user:
           $ref: '#/components/schemas/UserSummaryDTO'
+        userId:
+          type: integer
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        authenticated:
+          type: boolean
       additionalProperties: false
 
     AssetCreateRequest:
@@ -1048,6 +1098,10 @@ components:
           maxLength: 150
         criticality:
           $ref: '#/components/schemas/ProviderCriticality'
+        isCriticalThirdParty:
+          type: boolean
+          default: false
+          description: EU DORA critical third-party flag (requires criticality HIGH or CRITICAL when true).
         contractReference:
           type: string
           maxLength: 100
@@ -1206,6 +1260,10 @@ components:
             - FORBIDDEN_ROLE
             - RESOURCE_NOT_FOUND
             - DUPLICATE_RESOURCE
+            - OPTIMISTIC_LOCK_CONFLICT
+            - DATA_INTEGRITY_CONFLICT
+            - METHOD_NOT_ALLOWED
+            - INTERNAL_SERVER_ERROR
         message:
           type: string
         path:
