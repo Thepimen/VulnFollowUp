@@ -2,6 +2,7 @@ package com.vulnfollowup.controller;
 
 import com.vulnfollowup.config.*;
 import com.vulnfollowup.dto.*;
+import com.vulnfollowup.exception.*;
 import com.vulnfollowup.model.*;
 import com.vulnfollowup.model.enums.*;
 import com.vulnfollowup.repository.*;
@@ -12,7 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -307,5 +310,108 @@ class RestApiAndSecurityControllerTest {
                         .content(badCvssJson))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CVSS_COHERENCE_VIOLATION"));
+
+        String malformedVectorJson = """
+                {
+                  "internalCode": "VFU-0096",
+                  "cveId": "CVE-2026-90096",
+                  "title": "Vulnerabilidad con vector CVSS malformado",
+                  "description": "Vector con prefijo correcto pero metricas invalidas",
+                  "cvssVersion": "3.1",
+                  "cvssVector": "CVSS:3.1/BASURA",
+                  "cvssScore": 9.8,
+                  "severity": "CRITICAL",
+                  "affectedAssetIds": [8]
+                }
+                """;
+
+        mockMvc.perform(post("/api/vulnerabilities")
+                        .header("Authorization", "Bearer " + analystJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(malformedVectorJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CVSS_COHERENCE_VIOLATION"));
+    }
+
+    @Test
+    @DisplayName("Usuario borrado o desactivado con JWT firmado recibe 401 Unauthorized (sin sintesis en memoria)")
+    void rejectsDeletedOrInactiveUserJwt() throws Exception {
+        User deletedUser = new User("ghost_user", "ghost@vfu.eu", "Ghost", "$2b$12$hash", UserRole.ADMIN);
+        deletedUser.setId(99);
+        String ghostJwt = jwtService.generateToken(deletedUser);
+        when(userRepo.findByUsername("ghost_user")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/vulnerabilities").header("Authorization", "Bearer " + ghostJwt))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        User disabledUser = new User("disabled_user", "off@vfu.eu", "Off", "$2b$12$hash", UserRole.ANALYST);
+        disabledUser.setId(98);
+        disabledUser.setActive(false);
+        String disabledJwt = jwtService.generateToken(disabledUser);
+        when(userRepo.findByUsername("disabled_user")).thenReturn(Optional.of(disabledUser));
+
+        mockMvc.perform(get("/api/vulnerabilities").header("Authorization", "Bearer " + disabledJwt))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("GlobalExceptionHandler mapea 404, 409 (duplicado y bloqueo optimista), 400 tipo, 405 y 500 saneado")
+    void globalExceptionHandlerContracts() throws Exception {
+        String adminJwt = jwtService.generateToken(adminUser);
+
+        when(vulnService.findWithDetailsById(9999))
+                .thenThrow(new ResourceNotFoundException("No se encontró la vulnerabilidad con id: 9999"));
+        mockMvc.perform(get("/api/vulnerabilities/9999").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+
+        mockMvc.perform(get("/api/vulnerabilities/no-es-un-entero").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(delete("/api/dashboard/summary").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+
+        when(vulnService.changeStatus(eq(12), eq(VulnerabilityStatus.RESUELTA), anyString(), any(User.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Vulnerability.class, 12));
+        mockMvc.perform(patch("/api/vulnerabilities/12/status")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newStatus\":\"RESUELTA\",\"justification\":\"Intento con version obsoleta\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OPTIMISTIC_LOCK_CONFLICT"));
+
+        when(provRepo.saveAndFlush(any(TicProvider.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
+        String providerJson = """
+                {
+                  "providerCode": "PROV-005",
+                  "name": "HostingSur S.L.",
+                  "providedService": "Pasarela de pagos",
+                  "criticality": "HIGH",
+                  "contractReference": "CTR-2026-05",
+                  "contractStatus": "ACTIVE",
+                  "reviewDate": "2026-10-01",
+                  "contactEmail": "dora@hostingsur.es",
+                  "countryCode": "ES",
+                  "slaAvailabilityPct": 99.95
+                }
+                """;
+        mockMvc.perform(post("/api/providers")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(providerJson))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_RESOURCE"));
+
+        when(vulnService.findWithDetailsById(777))
+                .thenThrow(new RuntimeException("SELECT * FROM secret_internal_table failed"));
+        mockMvc.perform(get("/api/vulnerabilities/777").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.message").value("Se ha producido un error interno inesperado"));
     }
 }

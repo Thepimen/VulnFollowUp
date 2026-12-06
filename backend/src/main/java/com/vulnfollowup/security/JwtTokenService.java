@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -22,11 +23,13 @@ import com.vulnfollowup.model.enums.UserRole;
 
 /**
  * Servicio de generación y verificación criptográfica de tokens JWT (RFC 7519) firmados con HS256.
- * Fija explícitamente el algoritmo {@code HS256}, rechaza {@code alg: "none"} y valida firmas en tiempo constante.
+ * Fija explícitamente el algoritmo {@code HS256}, rechaza {@code alg: "none"}, incluye emisor ({@code iss})
+ * e identificador único ({@code jti}), y valida firmas en tiempo constante.
  */
 @Component
 public class JwtTokenService {
 
+    public static final String EXPECTED_ISSUER = "vulnfollowup-api";
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final String EXPECTED_JWT_ALG = "HS256";
     private static final int MIN_SECRET_BYTES = 32;
@@ -40,7 +43,9 @@ public class JwtTokenService {
             String username,
             UserRole role,
             long issuedAt,
-            long expiresAt
+            long expiresAt,
+            String issuer,
+            String jti
     ) {
     }
 
@@ -74,6 +79,7 @@ public class JwtTokenService {
         }
         long now = Instant.now().getEpochSecond();
         long exp = now + expirationSeconds;
+        String jti = UUID.randomUUID().toString();
 
         try {
             Map<String, Object> header = new LinkedHashMap<>();
@@ -81,6 +87,8 @@ public class JwtTokenService {
             header.put("typ", "JWT");
 
             Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("iss", EXPECTED_ISSUER);
+            payload.put("jti", jti);
             payload.put("sub", username);
             payload.put("userId", userId);
             payload.put("role", role.getDbValue());
@@ -102,8 +110,8 @@ public class JwtTokenService {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("Token JWT ausente o vacío");
         }
-        String[] parts = token.split("\\.");
-        if (parts.length != 3) {
+        String[] parts = token.split("\\.", -1);
+        if (parts.length != 3 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank()) {
             throw new IllegalArgumentException("Formato de token JWT inválido");
         }
 
@@ -126,6 +134,14 @@ public class JwtTokenService {
             byte[] payloadBytes = urlDecoder.decode(parts[1]);
             JsonNode payloadNode = objectMapper.readTree(payloadBytes);
 
+            String issuer = payloadNode.path("iss").asText(null);
+            if (!EXPECTED_ISSUER.equals(issuer)) {
+                throw new IllegalArgumentException("Emisor JWT (iss) inválido o ausente");
+            }
+            String jti = payloadNode.path("jti").asText(null);
+            if (jti == null || jti.isBlank()) {
+                throw new IllegalArgumentException("El token JWT no contiene identificador único (jti)");
+            }
             String username = payloadNode.path("sub").asText(null);
             if (username == null || username.isBlank()) {
                 throw new IllegalArgumentException("El token JWT no contiene sujeto (sub)");
@@ -147,7 +163,7 @@ public class JwtTokenService {
                 throw new IllegalArgumentException("El token JWT no contiene el rol RBAC");
             }
             UserRole role = UserRole.fromDbValue(rawRole);
-            return new JwtClaims(userId, username, role, iat, exp);
+            return new JwtClaims(userId, username, role, iat, exp, issuer, jti);
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (Exception ex) {

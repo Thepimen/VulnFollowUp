@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.vulnfollowup.exception.CvssCoherenceException;
 import com.vulnfollowup.model.enums.CvssSeverity;
 import com.vulnfollowup.model.enums.CvssVersion;
 import com.vulnfollowup.model.enums.ProviderCriticality;
@@ -294,7 +295,7 @@ public final class ApiDtos {
 
     public static CvssVersion parseCvssVersion(String rawVersion) {
         if (rawVersion == null || rawVersion.isBlank()) {
-            throw new IllegalArgumentException("El campo cvss_version de la evaluación CVSS es obligatorio");
+            throw new CvssCoherenceException("El campo cvss_version de la evaluación CVSS es obligatorio");
         }
         String trimmed = rawVersion.trim();
         if ("V3_1".equals(trimmed)) {
@@ -303,6 +304,10 @@ public final class ApiDtos {
         if ("V4_0".equals(trimmed)) {
             return CvssVersion.V4_0;
         }
-        return CvssVersion.fromDbValue(trimmed);
+        try {
+            return CvssVersion.fromDbValue(trimmed);
+        } catch (IllegalArgumentException ex) {
+            throw new CvssCoherenceException("Incoherencia CVSS: versión no soportada '" + trimmed + "' (use '3.1' o '4.0')");
+        }
     }
 }
