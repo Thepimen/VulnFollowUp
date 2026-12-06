@@ -228,6 +228,14 @@ public final class ApiDtos {
     ) {
     }
 
+    public record BatchImportErrorDto(
+            int index,
+            String internalCode,
+            String field,
+            String message
+    ) {
+    }
+
     public record BatchImportResultDto(
             String jobId,
             String status,
@@ -236,7 +244,7 @@ public final class ApiDtos {
             boolean rolledBack,
             int workerThreadsUsed,
             long executionTimeMs,
-            List<FieldIssueDto> errors
+            List<BatchImportErrorDto> errors
     ) {
     }
 
