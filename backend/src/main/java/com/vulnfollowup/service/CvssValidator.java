@@ -1,58 +1,52 @@
 package com.vulnfollowup.service;
 
+import com.vulnfollowup.exception.CvssCoherenceException;
 import com.vulnfollowup.model.enums.CvssSeverity;
 import com.vulnfollowup.model.enums.CvssVersion;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.regex.Pattern;
 
 /**
- * Validador_CVSS: comprueba que una evaluación CVSS es coherente con las mismas reglas
- * que aplican las restricciones CHECK del esquema oficial.
+ * Validador_CVSS: comprueba que una evaluación CVSS Base (v3.1 o v4.0) es coherente con
+ * las mismas reglas que aplican las restricciones CHECK de {@code database/schema/01_schema.sql}.
  *
- * <p>Es una clase de lógica pura, sin estado y sin dependencias de Spring ni de la base
- * de datos, de modo que se puede probar de forma aislada. {@code VulnerabilityService}
- * delega en ella antes de cualquier INSERT.</p>
- *
- * <p>Todas las comprobaciones lanzan {@link IllegalArgumentException} con un mensaje en
- * español. Cuando una evaluación incumple varias reglas, solo se informa de la primera
- * según este orden (criterio 11.9):</p>
+ * <p>Orden estricto de comprobación:</p>
  * <ol>
- *   <li>Campos obligatorios: versión, vector (no nulo ni en blanco), nota y severidad.</li>
+ *   <li>Campos obligatorios: versión, vector (no nulo ni en blanco, máx. 180 chars), nota y severidad.</li>
  *   <li>Prefijo del vector {@code CVSS:<versión>/}, sensible a mayúsculas y sin {@code trim}.</li>
- *   <li>Nota entre 0.0 y 10.0 (ambos incluidos) tras normalizarla.</li>
- *   <li>Severidad declarada igual a la esperada para la nota.</li>
+ *   <li>Sintaxis completa de métricas base FIRST CVSS v3.1 o v4.0 (idéntica a {@code 01_schema.sql}).</li>
+ *   <li>Nota entre 0.0 y 10.0 (ambos incluidos) tras normalizarla a 1 decimal.</li>
+ *   <li>Severidad declarada igual a la esperada para la nota según la escala oficial FIRST.</li>
  * </ol>
  */
 public final class CvssValidator {
 
     /** Escala de la columna {@code cvss_score NUMERIC(3,1)}: una única cifra decimal. */
     private static final int SCORE_SCALE = 1;
+    private static final int MAX_VECTOR_LENGTH = 180;
 
     private static final BigDecimal MIN_SCORE = new BigDecimal("0.0");
     private static final BigDecimal MAX_SCORE = new BigDecimal("10.0");
 
-    // Límites superiores (incluidos) de cada tramo de la escala oficial (criterio 11.5)
+    // Límites superiores (incluidos) de cada tramo de la escala oficial FIRST
     private static final BigDecimal NONE_MAX = new BigDecimal("0.0");
     private static final BigDecimal LOW_MAX = new BigDecimal("3.9");
     private static final BigDecimal MEDIUM_MAX = new BigDecimal("6.9");
     private static final BigDecimal HIGH_MAX = new BigDecimal("8.9");
 
-    /** Clase de utilidades: no se instancia. */
+    // Patrones exactos de métricas Base FIRST (replican chk_vuln_cvss_version_vector_coherence en 01_schema.sql)
+    private static final Pattern CVSS_31_VECTOR_PATTERN = Pattern.compile(
+            "^CVSS:3\\.1/AV:[NALP]/AC:[LH]/PR:[NLH]/UI:[NR]/S:[UC]/C:[NLH]/I:[NLH]/A:[NLH]$"
+    );
+    private static final Pattern CVSS_40_VECTOR_PATTERN = Pattern.compile(
+            "^CVSS:4\\.0/AV:[NALP]/AC:[LH]/AT:[NP]/PR:[NLH]/UI:[NPA]/VC:[NLH]/VI:[NLH]/VA:[NLH]/SC:[NLH]/SI:[NLH]/SA:[NLH]$"
+    );
+
     private CvssValidator() {
     }
 
-    /**
-     * Normaliza la nota a una cifra decimal con redondeo {@link RoundingMode#HALF_UP},
-     * igual que hace PostgreSQL al guardar en una columna {@code NUMERIC(3,1)}.
-     *
-     * <p>Por ejemplo, 3.95 pasa a 4.0 y 9.84 pasa a 9.8. La nota normalizada es la que
-     * se valida y la que se persiste.</p>
-     *
-     * @param score nota recibida
-     * @return la nota con escala 1
-     * @throws IllegalArgumentException si {@code score} es {@code null}
-     */
     public static BigDecimal normalizeScore(BigDecimal score) {
         if (score == null) {
             throw requiredField("cvss_score");
@@ -60,19 +54,6 @@ public final class CvssValidator {
         return score.setScale(SCORE_SCALE, RoundingMode.HALF_UP);
     }
 
-    /**
-     * Calcula la severidad que corresponde a una nota según la escala oficial, con ambos
-     * extremos de cada tramo incluidos: 0.0 → {@code NONE}; 0.1 a 3.9 → {@code LOW};
-     * 4.0 a 6.9 → {@code MEDIUM}; 7.0 a 8.9 → {@code HIGH}; 9.0 a 10.0 → {@code CRITICAL}.
-     *
-     * <p>La nota se normaliza primero, así que no existen valores entre 0.0 y 0.1 ni
-     * huecos entre tramos. Las comparaciones usan {@link BigDecimal#compareTo(BigDecimal)}
-     * para no depender de la escala ({@code equals} distingue 4.0 de 4.00).</p>
-     *
-     * @param score nota a clasificar
-     * @return severidad esperada
-     * @throws IllegalArgumentException si la nota es {@code null} o queda fuera del rango 0.0 a 10.0
-     */
     public static CvssSeverity expectedSeverity(BigDecimal score) {
         BigDecimal normalized = normalizeScore(score);
         checkRange(score, normalized);
@@ -92,18 +73,8 @@ public final class CvssValidator {
         return CvssSeverity.CRITICAL;
     }
 
-    /**
-     * Valida una evaluación CVSS completa aplicando las reglas en el orden del criterio 11.9.
-     * Si la evaluación es coherente, el método termina sin lanzar ninguna excepción.
-     *
-     * @param version  versión CVSS declarada
-     * @param vector   vector CVSS, que debe empezar por {@code CVSS:<versión>/}
-     * @param score    nota CVSS (se normaliza a una cifra decimal antes de comprobarla)
-     * @param severity severidad declarada
-     * @throws IllegalArgumentException con la primera regla incumplida
-     */
     public static void validate(CvssVersion version, String vector, BigDecimal score, CvssSeverity severity) {
-        // 1. Campos obligatorios (criterio 11.8)
+        // 1. Campos obligatorios
         if (version == null) {
             throw requiredField("cvss_version");
         }
@@ -116,53 +87,52 @@ public final class CvssValidator {
         if (severity == null) {
             throw requiredField("severity");
         }
+        if (vector.length() > MAX_VECTOR_LENGTH) {
+            throw new CvssCoherenceException(
+                    "Incoherencia CVSS: el vector supera la longitud máxima de " + MAX_VECTOR_LENGTH + " caracteres");
+        }
 
-        // 2. Prefijo del vector, sensible a mayúsculas y sin trim (criterios 11.1 y 11.2)
+        // 2. Prefijo del vector, sensible a mayúsculas y sin trim
         String declaredVersion = version.getDbValue();
         String expectedPrefix = "CVSS:" + declaredVersion + "/";
         if (!vector.startsWith(expectedPrefix)) {
-            throw new IllegalArgumentException(
+            throw new CvssCoherenceException(
                     "Incoherencia CVSS: la versión declarada es " + declaredVersion
                             + " pero el vector no empieza por '" + expectedPrefix
                             + "' (recibido: " + vector + ")");
         }
 
-        // 3. Rango de la nota tras normalizar (criterio 11.3)
+        // 3. Sintaxis completa de métricas Base FIRST v3.1 / v4.0 (coherente con 01_schema.sql)
+        Pattern expectedPattern = (version == CvssVersion.V3_1) ? CVSS_31_VECTOR_PATTERN : CVSS_40_VECTOR_PATTERN;
+        if (!expectedPattern.matcher(vector).matches()) {
+            throw new CvssCoherenceException(
+                    "Incoherencia CVSS: el vector no cumple la sintaxis oficial FIRST CVSS Base "
+                            + declaredVersion + " (recibido: " + vector + ")");
+        }
+
+        // 4. Rango de la nota tras normalizar
         BigDecimal normalized = normalizeScore(score);
         checkRange(score, normalized);
 
-        // 4. Coherencia nota/severidad (criterios 11.4 y 11.5)
+        // 5. Coherencia nota/severidad
         CvssSeverity expected = expectedSeverity(normalized);
         if (severity != expected) {
-            throw new IllegalArgumentException(
+            throw new CvssCoherenceException(
                     "Incoherencia CVSS: una nota de " + normalized.toPlainString()
                             + " corresponde a severidad " + expected.getDbValue()
                             + ", pero se declaró " + severity.getDbValue());
         }
     }
 
-    /**
-     * Comprueba que la nota normalizada está entre 0.0 y 10.0, ambos incluidos.
-     *
-     * @param original   nota tal como se recibió, para mostrarla en el mensaje
-     * @param normalized nota con escala 1
-     * @throws IllegalArgumentException si la nota queda fuera del rango
-     */
     private static void checkRange(BigDecimal original, BigDecimal normalized) {
         if (normalized.compareTo(MIN_SCORE) < 0 || normalized.compareTo(MAX_SCORE) > 0) {
-            throw new IllegalArgumentException(
+            throw new CvssCoherenceException(
                     "Puntuación CVSS fuera del rango 0.0 a 10.0: " + original.toPlainString());
         }
     }
 
-    /**
-     * Construye el error de campo obligatorio ausente.
-     *
-     * @param field nombre de la columna afectada
-     * @return excepción con el mensaje {@code "El campo <campo> de la evaluación CVSS es obligatorio"}
-     */
-    private static IllegalArgumentException requiredField(String field) {
-        return new IllegalArgumentException(
+    private static CvssCoherenceException requiredField(String field) {
+        return new CvssCoherenceException(
                 "El campo " + field + " de la evaluación CVSS es obligatorio");
     }
 }

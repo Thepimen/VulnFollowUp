@@ -2,6 +2,7 @@ package com.vulnfollowup.controller;
 
 import com.vulnfollowup.dto.ApiDtos.*;
 import com.vulnfollowup.dto.ProviderDoraRiskReportDto;
+import com.vulnfollowup.exception.ResourceNotFoundException;
 import com.vulnfollowup.model.*;
 import com.vulnfollowup.model.enums.VulnerabilityStatus;
 import com.vulnfollowup.repository.*;
@@ -74,7 +75,7 @@ public class ProviderController {
             @Valid @RequestBody IctProviderUpsertRequestDto body
     ) {
         TicProvider entity = provRepo.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("No existe el proveedor TIC con id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No existe el proveedor TIC con id: " + id));
         applyFields(entity, body);
         TicProvider saved = provRepo.saveAndFlush(entity);
         ProviderDoraRiskReportDto risk = provDao.findProviderRiskReportById(id).orElse(null);
@@ -85,7 +86,7 @@ public class ProviderController {
     @Transactional(readOnly = true)
     public ResponseEntity<ProviderDoraReportDto> getDoraReport(@PathVariable Integer id) {
         TicProvider provider = provRepo.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("No existe el proveedor TIC con id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No existe el proveedor TIC con id: " + id));
         ProviderDoraRiskReportDto risk = provDao.findProviderRiskReportById(id).orElse(null);
         IctProviderDto providerDto = toProviderDto(provider, risk);
 

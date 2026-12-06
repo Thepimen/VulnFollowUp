@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.vulnfollowup.dto.ApiDtos.AssetCreateRequestDto;
 import com.vulnfollowup.dto.ApiDtos.AssetDto;
 import com.vulnfollowup.dto.ApiDtos.PaginatedResponseDto;
+import com.vulnfollowup.exception.BusinessRuleViolationException;
+import com.vulnfollowup.exception.ResourceNotFoundException;
 import com.vulnfollowup.model.Asset;
 import com.vulnfollowup.model.TicProvider;
 import com.vulnfollowup.model.enums.ProviderCriticality;
@@ -54,10 +56,10 @@ public class AssetController {
             @RequestParam(defaultValue = "10") int size
     ) {
         if (page < 0) {
-            throw new IllegalArgumentException("El parámetro page no puede ser negativo");
+            throw new BusinessRuleViolationException("El parámetro page no puede ser negativo");
         }
         if (size < 1 || size > 100) {
-            throw new IllegalArgumentException("El parámetro size debe estar entre 1 y 100");
+            throw new BusinessRuleViolationException("El parámetro size debe estar entre 1 y 100");
         }
 
         ProviderCriticality criticalityFilter = (criticality != null && !criticality.isBlank())
@@ -92,7 +94,7 @@ public class AssetController {
     @Transactional
     public ResponseEntity<AssetDto> createAsset(@Valid @RequestBody AssetCreateRequestDto request) {
         TicProvider provider = ticProviderRepository.findById(request.providerId())
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "No existe el proveedor TIC con id: " + request.providerId()));
 
         Asset asset = new Asset(

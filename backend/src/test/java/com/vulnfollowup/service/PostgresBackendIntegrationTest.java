@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +62,7 @@ import com.vulnfollowup.support.OfficialDatabaseScripts;
  *       2 analistas editan la misma vulnerabilidad a la vez ({@code @Version}).</li>
  * </ol>
  */
+@Tag("integration")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PostgresBackendIntegrationTest extends AbstractPostgresIntegrationTest {
 
@@ -139,6 +141,7 @@ class PostgresBackendIntegrationTest extends AbstractPostgresIntegrationTest {
     @DisplayName("2. Ciclo de vida de VFU-0012 (PENDIENTE DE REMEDIACIÓN -> RESUELTA -> CERRADA) con resolved_at y +2 filas en audit_logs")
     void cicloDeVidaVfu0012ConResolvedAtYDosFilasNuevasEnAuditLogs() {
         User analystSoc = userRepository.findByUsername("analyst_soc").orElseThrow();
+        User admin = userRepository.findByUsername("admin_dora").orElseThrow();
         Vulnerability vfu0012 = vulnerabilityService.findWithDetailsByInternalCode("VFU-0012");
 
         // Estado inicial del caso obligatorio del seed (HostingSur S.L. / API de pagos)
@@ -161,12 +164,20 @@ class PostgresBackendIntegrationTest extends AbstractPostgresIntegrationTest {
         OffsetDateTime resolvedTimestamp = resolved.getResolvedAt();
         assertNotNull(resolvedTimestamp, "Al pasar a RESUELTA debe asignarse resolved_at");
 
-        // Paso 2: RESUELTA -> CERRADA
+        // Paso 2a: ANALYST rechazado al intentar cerrar a CERRADA (defensa en profundidad RBAC)
+        assertThrows(SecurityException.class, () -> vulnerabilityService.changeStatus(
+                vfu0012.getId(),
+                VulnerabilityStatus.CERRADA,
+                "Intento de cierre por analista",
+                analystSoc
+        ));
+
+        // Paso 2b: RESUELTA -> CERRADA por ADMIN
         Vulnerability closed = vulnerabilityService.changeStatus(
                 vfu0012.getId(),
                 VulnerabilityStatus.CERRADA,
-                "Retesting completado por el equipo SOC; mitigación verificada en producción",
-                analystSoc
+                "Retesting completado por el equipo SOC; cierre auditado por CISO admin",
+                admin
         );
         assertEquals(VulnerabilityStatus.CERRADA, closed.getStatus());
         assertEquals(resolvedTimestamp, closed.getResolvedAt(),
