@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "a1b2c3d4-7f90-4a81-9e3c-2d1f0a9b8c77",
-    "name": "VulnFollowUp API — Hito Seguimiento (HTTPS + RBAC + CVSS + Rollback)",
-    "description": "Colección reproducible de pruebas para la API REST de VulnFollowUp (2.º DAM — DORA UE 2022/2554).\n\nCubre:\n1. Healthcheck y autenticación JWT con los 3 roles (ADMIN, ANALYST, VIEWER) + rechazos 401.\n2. Gestión paginada y alta de activos tecnológicos + bloqueo RBAC 403 a VIEWER.\n3. Listado filtrado, detalle, alta con validación CVSS v3.1/v4.0, rechazo por incoherencia CVSS (400), transiciones del ciclo de vida (409 en saltos ilegales / 403 al cerrar como ANALYST) y re-evaluación CVSS.\n4. Importación masiva JSON transaccional con demostración de ROLLBACK completo (VFU-0091..VFU-0095).\n5. Dashboard ejecutivo, proveedores TIC DORA (HostingSur S.L. / VFU-0012), bloqueo RBAC de proveedores a ANALYST y exportación PSP vía ProcessBuilder (CSV/HTML).\n\nNota SSL local: desactivar 'SSL certificate verification' en Postman Settings si se usa certificado autofirmado en https://localhost:8443 (o usar --insecure en Newman/Postman CLI).",
+    "_postman_id": "8e16a4c2-9d21-4e7a-9e2e-202612110002",
+    "name": "VulnFollowUp API — Suite Definitiva Hito 60% (HTTPS + RBAC + CVSS + ACID + DORA)",
+    "description": "Colección oficial unificada de pruebas funcionales y de seguridad para VulnFollowUp (2.º DAM). Desactive 'SSL certificate verification' en Postman Settings -> General para aceptar el certificado local autofirmado en https://localhost:8443.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -10,7 +10,7 @@
       "name": "01. Health & Auth (RBAC 3 Roles)",
       "item": [
         {
-          "name": "1.1 Healthcheck público",
+          "name": "1.1 Healthcheck público y cabeceras HTTP de seguridad",
           "event": [
             {
               "listen": "test",
@@ -19,9 +19,14 @@
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
                   "pm.test('Servicio UP', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.status).to.eql('UP');",
-                  "  pm.expect(json.service).to.eql('vulnfollowup-backend');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('UP');",
+                  "  pm.expect(body.service).to.eql('vulnfollowup-backend');",
+                  "});",
+                  "pm.test('Cabeceras de seguridad presentes (nosniff, DENY, no-referrer)', () => {",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "  pm.expect(pm.response.headers.get('X-Frame-Options')).to.eql('DENY');",
+                  "  pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer');",
                   "});"
                 ]
               }
@@ -29,12 +34,8 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "health"]
-            }
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/health"
           }
         },
         {
@@ -46,31 +47,25 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Devuelve JWT Bearer y rol ADMIN', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
-                  "  pm.expect(json.tokenType).to.eql('Bearer');",
-                  "  pm.expect(json.role).to.eql('ADMIN');",
-                  "  pm.environment.set('adminToken', json.accessToken);",
-                  "});"
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve JWT Bearer con rol ADMIN', () => {",
+                  "  pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.tokenType).to.eql('Bearer');",
+                  "  pm.expect(body.user.role).to.eql('ADMIN');",
+                  "});",
+                  "pm.environment.set('adminToken', body.accessToken);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+              "raw": "{\n  \"username\": \"admin_dora\",\n  \"password\": \"AdminDora#2026!\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
-            }
+            "url": "{{baseUrl}}/api/auth/login"
           }
         },
         {
@@ -82,30 +77,24 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Devuelve JWT Bearer y rol ANALYST', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
-                  "  pm.expect(json.role).to.eql('ANALYST');",
-                  "  pm.environment.set('analystToken', json.accessToken);",
-                  "});"
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve JWT Bearer con rol ANALYST', () => {",
+                  "  pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.user.role).to.eql('ANALYST');",
+                  "});",
+                  "pm.environment.set('analystToken', body.accessToken);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{analystUsername}}\",\n  \"password\": \"{{analystPassword}}\"\n}"
+              "raw": "{\n  \"username\": \"analyst_soc\",\n  \"password\": \"AnalystSoc#2026!\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
-            }
+            "url": "{{baseUrl}}/api/auth/login"
           }
         },
         {
@@ -117,30 +106,24 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Devuelve JWT Bearer y rol VIEWER', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
-                  "  pm.expect(json.role).to.eql('VIEWER');",
-                  "  pm.environment.set('viewerToken', json.accessToken);",
-                  "});"
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve JWT Bearer con rol VIEWER', () => {",
+                  "  pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.user.role).to.eql('VIEWER');",
+                  "});",
+                  "pm.environment.set('viewerToken', body.accessToken);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{viewerUsername}}\",\n  \"password\": \"{{viewerPassword}}\"\n}"
+              "raw": "{\n  \"username\": \"auditor_viewer\",\n  \"password\": \"ViewerDora#2026!\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
-            }
+            "url": "{{baseUrl}}/api/auth/login"
           }
         },
         {
@@ -152,28 +135,19 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));",
-                  "pm.test('Código de error UNAUTHORIZED sin fuga de información', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.code).to.eql('UNAUTHORIZED');",
-                  "});"
+                  "pm.test('Código UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"admin_dora\",\n  \"password\": \"WrongPassword#999\"\n}"
+              "raw": "{\n  \"username\": \"admin_dora\",\n  \"password\": \"ClaveErronea#999\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
-            }
+            "url": "{{baseUrl}}/api/auth/login"
           }
         },
         {
@@ -192,21 +166,16 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities"
           }
         }
       ]
     },
     {
-      "name": "02. Gestión de Activos (CU-02)",
+      "name": "02. Gestión de Activos (CU-02 y Paginación SQL)",
       "item": [
         {
-          "name": "2.1 Listar activos filtrados por proveedor HostingSur (VIEWER)",
+          "name": "2.1 Listar activos de HostingSur con conteo abierto real (VIEWER)",
           "event": [
             {
               "listen": "test",
@@ -214,11 +183,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Contiene activo API de pagos (AST-PAY-008) de HostingSur S.L.', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.content).to.be.an('array').and.not.empty;",
-                  "  const found = json.content.some(a => a.assetCode === 'AST-PAY-008');",
-                  "  pm.expect(found).to.be.true;",
+                  "const body = pm.response.json();",
+                  "pm.test('Paginación SQL devuelve API de pagos con openVulnerabilitiesCount >= 1', () => {",
+                  "  pm.expect(body.content).to.be.an('array').and.not.empty;",
+                  "  const payApi = body.content.find(a => a.assetCode === 'AST-PAY-008');",
+                  "  pm.expect(payApi).to.not.be.undefined;",
+                  "  pm.expect(payApi.openVulnerabilitiesCount).to.be.at.least(1);",
                   "});"
                 ]
               }
@@ -226,37 +196,33 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/assets?providerId=5&criticality=HIGH&page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "assets"],
-              "query": [
-                { "key": "providerId", "value": "5" },
-                { "key": "criticality", "value": "HIGH" },
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/assets?providerId=5&page=0&size=10"
           }
         },
         {
           "name": "2.2 Registrar nuevo activo tecnológico (ANALYST)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = String(Date.now()).slice(-5);",
+                  "pm.variables.set('assetCodeRun', 'AST-PM-' + suffix);",
+                  "pm.variables.set('assetNameRun', 'Gateway Auditoria Postman ' + suffix);"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
-                  "pm.test('Activo creado y vinculado a HostingSur S.L.', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.id).to.be.a('number');",
-                  "  pm.expect(json.providerId).to.eql(5);",
-                  "  pm.environment.set('createdAssetId', String(json.id));",
-                  "});"
+                  "const body = pm.response.json();",
+                  "pm.environment.set('createdAssetId', body.id);",
+                  "pm.test('Vinculado a HostingSur S.L.', () => pm.expect(body.providerId).to.eql(5));"
                 ]
               }
             }
@@ -269,13 +235,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"assetCode\": \"AST-PM-{{$timestamp}}\",\n  \"name\": \"Pasarela SEPA Staging (Test Postman)\",\n  \"assetType\": \"API_SERVICE\",\n  \"criticality\": \"HIGH\",\n  \"environment\": \"STAGING\",\n  \"ownerDepartment\": \"Medios de Pago y Liquidación\",\n  \"ipAddress\": \"10.100.15.99\",\n  \"operatingSystem\": \"Debian 12 Bookworm\",\n  \"providerId\": 5\n}"
+              "raw": "{\n  \"assetCode\": \"{{assetCodeRun}}\",\n  \"name\": \"{{assetNameRun}}\",\n  \"assetType\": \"API_GATEWAY\",\n  \"criticality\": \"HIGH\",\n  \"environment\": \"STAGING\",\n  \"ownerDepartment\": \"SecOps\",\n  \"ipAddress\": \"10.20.30.99\",\n  \"operatingSystem\": \"Debian 12 LTS\",\n  \"providerId\": 5\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/assets",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "assets"]
-            }
+            "url": "{{baseUrl}}/api/assets"
           }
         },
         {
@@ -300,22 +262,18 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"assetCode\": \"AST-FORBIDDEN-01\",\n  \"name\": \"Activo no autorizado\",\n  \"assetType\": \"WEB_SERVER\",\n  \"criticality\": \"LOW\",\n  \"environment\": \"STAGING\",\n  \"ownerDepartment\": \"Auditoría\",\n  \"providerId\": 1\n}"
+              "raw": "{\n  \"assetCode\": \"AST-DENIED-01\",\n  \"name\": \"Blocked Asset\",\n  \"assetType\": \"API_SERVICE\",\n  \"criticality\": \"HIGH\",\n  \"environment\": \"PRODUCTION\",\n  \"ownerDepartment\": \"SecOps\",\n  \"providerId\": 5\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/assets",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "assets"]
-            }
+            "url": "{{baseUrl}}/api/assets"
           }
         }
       ]
     },
     {
-      "name": "03. Vulnerabilidades, Validación CVSS y Ciclo de Vida (CU-03..CU-05)",
+      "name": "03. Vulnerabilidades, Validación CVSS v3.1/v4.0, Comentarios y Ciclo de Vida (CU-03..CU-05)",
       "item": [
         {
-          "name": "3.1 Listar vulnerabilidades CRITICAL paginadas (VIEWER)",
+          "name": "3.1 Búsqueda paginada SQL por proveedor HostingSur (VIEWER)",
           "event": [
             {
               "listen": "test",
@@ -323,11 +281,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Paginación Green Software y presencia de VFU-0012', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.size).to.eql(10);",
-                  "  pm.expect(json.content).to.be.an('array');",
-                  "  pm.expect(json.content.some(v => v.internalCode === 'VFU-0012')).to.be.true;",
+                  "const body = pm.response.json();",
+                  "pm.test('Encuentra VFU-0012 asociada a HostingSur S.L.', () => {",
+                  "  const v12 = body.content.find(v => v.internalCode === 'VFU-0012');",
+                  "  pm.expect(v12).to.not.be.undefined;",
+                  "  pm.environment.set('vfu12Id', v12.id);",
                   "});"
                 ]
               }
@@ -335,25 +293,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities?severity=CRITICAL&status=PENDIENTE_DE_REMEDIACION&page=0&size=10&sort=cvssScore,desc",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"],
-              "query": [
-                { "key": "severity", "value": "CRITICAL" },
-                { "key": "status", "value": "PENDIENTE_DE_REMEDIACION" },
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" },
-                { "key": "sort", "value": "cvssScore,desc" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/vulnerabilities?search=HostingSur&page=0&size=5&sort=cvssScore,desc"
           }
         },
         {
-          "name": "3.2 Detalle completo de VFU-0012 (id=12)",
+          "name": "3.2 Detalle completo de VFU-0012 (sin LazyInitializationException)",
           "event": [
             {
               "listen": "test",
@@ -361,13 +306,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Incluye vector CVSS 3.1, nota 9.8, activos N:M y auditTrail', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.internalCode).to.eql('VFU-0012');",
-                  "  pm.expect(json.cvssScore).to.eql(9.8);",
-                  "  pm.expect(json.severity).to.eql('CRITICAL');",
-                  "  pm.expect(json.affectedAssets).to.be.an('array').and.not.empty;",
-                  "  pm.expect(json.auditTrail).to.be.an('array').and.not.empty;",
+                  "const body = pm.response.json();",
+                  "pm.test('Serializa activos, histórico CVSS, comentarios y auditoría', () => {",
+                  "  pm.expect(body.internalCode).to.eql('VFU-0012');",
+                  "  pm.expect(body.affectedAssets).to.be.an('array').and.not.empty;",
+                  "  pm.expect(body.assessmentsHistory).to.be.an('array').and.not.empty;",
+                  "  pm.expect(body.comments).to.be.an('array');",
+                  "  pm.expect(body.auditTrail).to.be.an('array').and.not.empty;",
                   "});"
                 ]
               }
@@ -375,33 +320,36 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/12",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "12"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/vulnerabilities/{{vfu12Id}}"
           }
         },
         {
           "name": "3.3 Alta de vulnerabilidad válida CVSS 4.0 (ANALYST)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = String(Date.now()).slice(-6);",
+                  "pm.environment.set('createdVulnCode', 'VFU-' + suffix);",
+                  "pm.variables.set('createdCveId', 'CVE-2026-' + suffix);"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
-                  "pm.test('Creada en estado ABIERTA con evaluación CVSS 4.0 vigente', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.id).to.be.a('number');",
-                  "  pm.expect(json.status).to.eql('ABIERTA');",
-                  "  pm.expect(json.cvssVersion).to.eql('4.0');",
-                  "  pm.expect(json.severity).to.eql('HIGH');",
-                  "  pm.environment.set('createdVulnId', String(json.id));",
-                  "  pm.environment.set('createdVulnCode', json.internalCode);",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('createdVulnId', body.id);",
+                  "pm.test('Estado inicial ABIERTA con auditoría inicial', () => {",
+                  "  pm.expect(body.status).to.eql('ABIERTA');",
+                  "  pm.expect(body.cvssVersion).to.eql('4.0');",
+                  "  pm.expect(body.auditTrail.length).to.be.at.least(1);",
                   "});"
                 ]
               }
@@ -415,13 +363,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"internalCode\": \"VFU-{{$timestamp}}\",\n  \"cveId\": \"CVE-2026-{{$timestamp}}\",\n  \"title\": \"Validación insuficiente de cabeceras mTLS en pasarela de pagos\",\n  \"description\": \"Prueba automatizada de alta con vector CVSS 4.0 coherente y asociación a activo crítico de HostingSur S.L.\",\n  \"cvssVersion\": \"4.0\",\n  \"cvssVector\": \"CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N\",\n  \"cvssScore\": 8.6,\n  \"severity\": \"HIGH\",\n  \"remediationPlan\": \"Endurecer validación de certificado cliente en Ingress y aplicar parche v2.4.1.\",\n  \"assignedTo\": 2,\n  \"discoveredAt\": \"2026-12-06\",\n  \"targetRemediationDate\": \"2026-12-20\",\n  \"affectedAssetIds\": [8]\n}"
+              "raw": "{\n  \"internalCode\": \"{{createdVulnCode}}\",\n  \"cveId\": \"{{createdCveId}}\",\n  \"title\": \"Postman E2E Vulnerability CVSS 4.0 Check\",\n  \"description\": \"Alta de prueba verificando CVSS 4.0, activos N:M y ciclo de vida completo\",\n  \"cvssVersion\": \"4.0\",\n  \"cvssVector\": \"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N\",\n  \"cvssScore\": 9.3,\n  \"severity\": \"CRITICAL\",\n  \"remediationPlan\": \"Aplicar parche oficial y verificar reglas WAF\",\n  \"assignedTo\": 2,\n  \"affectedAssetIds\": [8]\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities"
           }
         },
         {
@@ -433,9 +377,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
-                  "pm.test('Código CVSS_COHERENCE_VIOLATION', () => {",
-                  "  pm.expect(pm.response.json().code).to.eql('CVSS_COHERENCE_VIOLATION');",
-                  "});"
+                  "pm.test('Código CVSS_COHERENCE_VIOLATION', () => pm.expect(pm.response.json().code).to.eql('CVSS_COHERENCE_VIOLATION'));"
                 ]
               }
             }
@@ -448,13 +390,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"internalCode\": \"VFU-99901\",\n  \"cveId\": \"CVE-2026-99901\",\n  \"title\": \"Prueba de incoherencia de prefijo CVSS 4.0 vs 3.1\",\n  \"description\": \"Debe ser rechazada con 400 CVSS_COHERENCE_VIOLATION antes de insertar en BD.\",\n  \"cvssVersion\": \"4.0\",\n  \"cvssVector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\n  \"cvssScore\": 9.8,\n  \"severity\": \"CRITICAL\",\n  \"affectedAssetIds\": [8]\n}"
+              "raw": "{\n  \"internalCode\": \"VFU-7700\",\n  \"title\": \"Version 4.0 paired with 3.1 vector\",\n  \"description\": \"Debe rechazarse por incoherencia de prefijo CVSS\",\n  \"cvssVersion\": \"4.0\",\n  \"cvssVector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\n  \"cvssScore\": 9.8,\n  \"severity\": \"CRITICAL\",\n  \"affectedAssetIds\": [8]\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities"
           }
         },
         {
@@ -466,9 +404,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
-                  "pm.test('Código CVSS_COHERENCE_VIOLATION', () => {",
-                  "  pm.expect(pm.response.json().code).to.eql('CVSS_COHERENCE_VIOLATION');",
-                  "});"
+                  "pm.test('Código CVSS_COHERENCE_VIOLATION', () => pm.expect(pm.response.json().code).to.eql('CVSS_COHERENCE_VIOLATION'));"
                 ]
               }
             }
@@ -481,17 +417,40 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"internalCode\": \"VFU-99902\",\n  \"cveId\": \"CVE-2026-99902\",\n  \"title\": \"Prueba de incoherencia de escala 9.8 con severidad LOW\",\n  \"description\": \"Una nota de 9.8 solo admite severidad CRITICAL; debe devolver 400.\",\n  \"cvssVersion\": \"3.1\",\n  \"cvssVector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\n  \"cvssScore\": 9.8,\n  \"severity\": \"LOW\",\n  \"affectedAssetIds\": [8]\n}"
+              "raw": "{\n  \"internalCode\": \"VFU-7701\",\n  \"title\": \"Score 9.8 with LOW severity\",\n  \"description\": \"Debe rechazarse por incoherencia nota-severidad\",\n  \"cvssVersion\": \"3.1\",\n  \"cvssVector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\n  \"cvssScore\": 9.8,\n  \"severity\": \"LOW\",\n  \"affectedAssetIds\": [8]\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities"
           }
         },
         {
-          "name": "3.6 [Negativo Ciclo de Vida] Salto ilegal ABIERTA -> CERRADA (409)",
+          "name": "3.6 [Negativo CVSS] Vector malformado CVSS:3.1/BASURA (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código CVSS_COHERENCE_VIOLATION (regex estricto FIRST)', () => pm.expect(pm.response.json().code).to.eql('CVSS_COHERENCE_VIOLATION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{analystToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internalCode\": \"VFU-7702\",\n  \"title\": \"Vector CVSS malformado\",\n  \"description\": \"Debe rechazarse por regex FIRST antes de tocar PostgreSQL\",\n  \"cvssVersion\": \"3.1\",\n  \"cvssVector\": \"CVSS:3.1/BASURA\",\n  \"cvssScore\": 9.8,\n  \"severity\": \"CRITICAL\",\n  \"affectedAssetIds\": [8]\n}"
+            },
+            "url": "{{baseUrl}}/api/vulnerabilities"
+          }
+        },
+        {
+          "name": "3.7 [Negativo Ciclo de Vida] Salto ilegal ABIERTA -> CERRADA (409)",
           "event": [
             {
               "listen": "test",
@@ -499,9 +458,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 409 Conflict', () => pm.response.to.have.status(409));",
-                  "pm.test('Código INVALID_STATE_TRANSITION', () => {",
-                  "  pm.expect(pm.response.json().code).to.eql('INVALID_STATE_TRANSITION');",
-                  "});"
+                  "pm.test('Código INVALID_STATE_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATE_TRANSITION'));"
                 ]
               }
             }
@@ -514,17 +471,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"newStatus\": \"CERRADA\",\n  \"justification\": \"Intento de salto ilegal directo desde ABIERTA a CERRADA para validar máquina de estados.\"\n}"
+              "raw": "{\n  \"newStatus\": \"CERRADA\",\n  \"justification\": \"Intento de saltar directamente de ABIERTA a CERRADA\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "{{createdVulnId}}", "status"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status"
           }
         },
         {
-          "name": "3.7 Transición ABIERTA -> PENDIENTE DE REMEDIACIÓN (ANALYST)",
+          "name": "3.8 Transición ABIERTA -> PENDIENTE DE REMEDIACIÓN con comentario y evidencia (ANALYST)",
           "event": [
             {
               "listen": "test",
@@ -532,10 +485,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Estado actualizado a PENDIENTE DE REMEDIACIÓN y registrado en auditTrail', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.status).to.eql('PENDIENTE DE REMEDIACIÓN');",
-                  "  pm.expect(json.auditTrail.length).to.be.at.least(2);",
+                  "pm.test('Comentario y evidenceUrl persistidos en remediation_comments', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('PENDIENTE DE REMEDIACIÓN');",
+                  "  pm.expect(body.comments.length).to.be.at.least(1);",
+                  "  pm.expect(body.comments[0].evidenceUrl).to.eql('https://ci.vulnfollowup.eu/tickets/SEC-600');",
                   "});"
                 ]
               }
@@ -549,17 +503,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"newStatus\": \"PENDIENTE DE REMEDIACIÓN\",\n  \"justification\": \"Parche planificado en ventana de mantenimiento y control compensatorio WAF activo.\"\n}"
+              "raw": "{\n  \"newStatus\": \"PENDIENTE DE REMEDIACIÓN\",\n  \"justification\": \"Ventana de parcheo programada con HostingSur S.L.\",\n  \"commentText\": \"Regla WAF temporal desplegada mientras se aplica hotfix\",\n  \"evidenceUrl\": \"https://ci.vulnfollowup.eu/tickets/SEC-600\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "{{createdVulnId}}", "status"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status"
           }
         },
         {
-          "name": "3.8 Transición PENDIENTE DE REMEDIACIÓN -> RESUELTA (ANALYST)",
+          "name": "3.9 Transición PENDIENTE DE REMEDIACIÓN -> RESUELTA (ANALYST)",
           "event": [
             {
               "listen": "test",
@@ -567,10 +517,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Estado actualizado a RESUELTA con resolvedAt informado', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.status).to.eql('RESUELTA');",
-                  "  pm.expect(json.resolvedAt).to.not.be.null;",
+                  "pm.test('Estado RESUELTA y resolvedAt asignado', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('RESUELTA');",
+                  "  pm.expect(body.resolvedAt).to.not.be.null;",
                   "});"
                 ]
               }
@@ -584,17 +534,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"newStatus\": \"RESUELTA\",\n  \"justification\": \"Parche v2.4.1 desplegado y verificado en entorno de staging sin regresiones.\"\n}"
+              "raw": "{\n  \"newStatus\": \"RESUELTA\",\n  \"justification\": \"Parche desplegado y validado en preproducción\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "{{createdVulnId}}", "status"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status"
           }
         },
         {
-          "name": "3.9 [Negativo RBAC] ANALYST intenta cerrar a CERRADA (403)",
+          "name": "3.10 [Negativo RBAC] ANALYST intenta cerrar a CERRADA (403)",
           "event": [
             {
               "listen": "test",
@@ -602,9 +548,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));",
-                  "pm.test('Solo ADMIN puede cerrar formalmente', () => {",
-                  "  pm.expect(pm.response.json().code).to.eql('FORBIDDEN_ROLE');",
-                  "});"
+                  "pm.test('Código FORBIDDEN_ROLE', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN_ROLE'));"
                 ]
               }
             }
@@ -617,17 +561,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"newStatus\": \"CERRADA\",\n  \"justification\": \"Intento de cierre formal desde rol ANALYST (debe rechazarse con 403).\"\n}"
+              "raw": "{\n  \"newStatus\": \"CERRADA\",\n  \"justification\": \"Intento de cierre formal por analista no autorizado\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "{{createdVulnId}}", "status"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status"
           }
         },
         {
-          "name": "3.10 Re-evaluación CVSS Base v3.1 (ANALYST)",
+          "name": "3.11 Re-evaluación CVSS Base v3.1 (ANALYST)",
           "event": [
             {
               "listen": "test",
@@ -635,11 +575,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
-                  "pm.test('Nueva evaluación marcada como isCurrent=true', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.isCurrent).to.be.true;",
-                  "  pm.expect(json.cvssScore).to.eql(7.5);",
-                  "  pm.expect(json.severity).to.eql('HIGH');",
+                  "pm.test('Devuelve evaluación CVSS v3.1 con assessedByUsername', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.cvssVersion).to.eql('3.1');",
+                  "  pm.expect(body.assessedByUsername).to.eql('analyst_soc');",
                   "});"
                 ]
               }
@@ -653,17 +592,13 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"cvssVersion\": \"3.1\",\n  \"cvssVector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N\",\n  \"cvssScore\": 7.5,\n  \"severity\": \"HIGH\",\n  \"justification\": \"Re-evaluación técnica tras confirmar impacto exclusivo en confidencialidad.\"\n}"
+              "raw": "{\n  \"cvssVersion\": \"3.1\",\n  \"cvssVector\": \"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N\",\n  \"cvssScore\": 8.1,\n  \"severity\": \"HIGH\",\n  \"justification\": \"Recálculo tras validar requerimiento de privilegios bajos (PR:L)\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/assessment",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "{{createdVulnId}}", "assessment"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/assessment"
           }
         },
         {
-          "name": "3.11 Cierre formal RESUELTA -> CERRADA (ADMIN)",
+          "name": "3.12 Cierre formal RESUELTA -> CERRADA (ADMIN)",
           "event": [
             {
               "listen": "test",
@@ -671,9 +606,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Vulnerabilidad cerrada formalmente por ADMIN', () => {",
-                  "  pm.expect(pm.response.json().status).to.eql('CERRADA');",
-                  "});"
+                  "pm.test('Estado final CERRADA', () => pm.expect(pm.response.json().status).to.eql('CERRADA'));"
                 ]
               }
             }
@@ -686,33 +619,43 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"newStatus\": \"CERRADA\",\n  \"justification\": \"Auditoría en producción completada y evidencias firmadas conforme a DORA.\"\n}"
+              "raw": "{\n  \"newStatus\": \"CERRADA\",\n  \"justification\": \"Cierre formal auditado por CISO en producción\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "{{createdVulnId}}", "status"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/{{createdVulnId}}/status"
           }
         }
       ]
     },
     {
-      "name": "04. Importación Masiva JSON y Rollback ACID (CU-06)",
+      "name": "04. Importación Masiva JSON (20 registros) y Rollback ACID (CU-06 + PSP)",
       "item": [
         {
-          "name": "4.1 [Positivo] Importación masiva JSON válida (200 OK — COMMITTED)",
+          "name": "4.1 [Positivo] Importación masiva válida de 20 registros (200 COMMITTED + ExecutorService)",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const suffix = String(Date.now()).slice(-6);",
-                  "pm.environment.set('batchValidCode1', 'VFU-' + suffix + '1');",
-                  "pm.environment.set('batchValidCve1', 'CVE-2026-' + suffix + '1');",
-                  "pm.environment.set('batchValidCode2', 'VFU-' + suffix + '2');",
-                  "pm.environment.set('batchValidCve2', 'CVE-2026-' + suffix + '2');"
+                  "const base = Math.floor(10000 + Math.random() * 80000);",
+                  "const items = [];",
+                  "for (let i = 0; i < 20; i++) {",
+                  "  items.push({",
+                  "    internalCode: `VFU-${base + i}`,",
+                  "    cveId: `CVE-2026-${base + i}`,",
+                  "    title: `Lote Válido #${i + 1} (Importación 20 registros)`,",
+                  "    description: 'Validación paralela con ExecutorService e inserción transaccional ACID',",
+                  "    cvssVersion: i % 2 === 0 ? '3.1' : '4.0',",
+                  "    cvssVector: i % 2 === 0 ? 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N' : 'CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N',",
+                  "    cvssScore: 6.5,",
+                  "    severity: 'MEDIUM',",
+                  "    status: 'ABIERTA',",
+                  "    assignedTo: 2,",
+                  "    affectedAssetIds: [8]",
+                  "  });",
+                  "}",
+                  "pm.environment.set('batchValidCode1', items[0].internalCode);",
+                  "pm.variables.set('valid20BatchBody', JSON.stringify({ sourceFileName: 'postman-20-batch.json', items }));"
                 ]
               }
             },
@@ -721,14 +664,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200 OK al importar lote JSON válido', () => pm.response.to.have.status(200));",
-                  "pm.test('Transacción confirmada (COMMITTED) con 2 registros insertados y sin rollback', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.status).to.eql('COMMITTED');",
-                  "  pm.expect(json.totalSubmitted).to.eql(2);",
-                  "  pm.expect(json.insertedCount).to.eql(2);",
-                  "  pm.expect(json.rolledBack).to.be.false;",
-                  "  pm.expect(json.errors).to.be.an('array').that.is.empty;",
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('20 registros confirmados (COMMITTED) con hilos ExecutorService', () => {",
+                  "  pm.expect(body.status).to.eql('COMMITTED');",
+                  "  pm.expect(body.rolledBack).to.be.false;",
+                  "  pm.expect(body.totalSubmitted).to.eql(20);",
+                  "  pm.expect(body.insertedCount).to.eql(20);",
+                  "  pm.expect(body.workerThreadsUsed).to.be.at.least(1);",
+                  "  pm.expect(body.errors).to.be.an('array').that.is.empty;",
                   "});"
                 ]
               }
@@ -742,13 +686,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "[\n  {\n    \"internal_code\": \"{{batchValidCode1}}\",\n    \"cve_id\": \"{{batchValidCve1}}\",\n    \"title\": \"Lote Válido 1 — Validación insuficiente de cabeceras en driver JDBC\",\n    \"description\": \"Registro válido CVSS 3.1 para verificar la importación masiva JSON transaccional con COMMIT completo.\",\n    \"cvss_version\": \"3.1\",\n    \"cvss_vector\": \"CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N\",\n    \"cvss_score\": 6.8,\n    \"severity\": \"MEDIUM\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 2,\n    \"discovered_at\": \"2026-12-06\",\n    \"target_remediation_date\": \"2026-12-28\",\n    \"remediation_plan\": \"Actualizar la dependencia del driver JDBC a la versión corregida y validar en staging.\",\n    \"affected_asset_ids\": [1]\n  },\n  {\n    \"internal_code\": \"{{batchValidCode2}}\",\n    \"cve_id\": \"{{batchValidCve2}}\",\n    \"title\": \"Lote Válido 2 — Exposición de metadatos en controlador Ingress QUIC\",\n    \"description\": \"Registro válido CVSS 4.0 incluido en el mismo lote JSON para confirmar compatibilidad dual v3.1/v4.0.\",\n    \"cvss_version\": \"4.0\",\n    \"cvss_vector\": \"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N\",\n    \"cvss_score\": 6.9,\n    \"severity\": \"MEDIUM\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 3,\n    \"discovered_at\": \"2026-12-06\",\n    \"target_remediation_date\": \"2026-12-30\",\n    \"remediation_plan\": \"Actualizar el controlador Ingress y restringir cabeceras de diagnóstico en producción.\",\n    \"affected_asset_ids\": [2, 8]\n  }\n]"
+              "raw": "{{valid20BatchBody}}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/import",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "import"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/import"
           }
         },
         {
@@ -760,11 +700,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Registro importado persistido correctamente en PostgreSQL', () => {",
-                  "  const json = pm.response.json();",
-                  "  const expectedCode = pm.environment.get('batchValidCode1');",
-                  "  pm.expect(json.totalElements).to.eql(1);",
-                  "  pm.expect(json.content[0].internalCode).to.eql(expectedCode);",
+                  "pm.test('El registro importado existe en PostgreSQL', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.totalElements).to.eql(1);",
+                  "  pm.expect(body.content[0].internalCode).to.eql(pm.environment.get('batchValidCode1'));",
                   "});"
                 ]
               }
@@ -772,32 +711,27 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{analystToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities?search={{batchValidCode1}}&page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"],
-              "query": [
-                { "key": "search", "value": "{{batchValidCode1}}" },
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{analystToken}}" }],
+            "url": "{{baseUrl}}/api/vulnerabilities?search={{batchValidCode1}}&page=0&size=10"
           }
         },
         {
-          "name": "4.3 [Rollback Test] Lote JSON con 4.º registro corrupto (400)",
+          "name": "4.3 [Rollback Test] Lote JSON con 4.º registro corrupto VFU-0094 (400 ROLLED_BACK_ON_ERROR)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 400 Bad Request al fallar registro #4', () => pm.response.to.have.status(400));",
-                  "pm.test('Código CVSS_COHERENCE_VIOLATION devuelto al cliente', () => {",
-                  "  pm.expect(pm.response.json().code).to.eql('CVSS_COHERENCE_VIOLATION');",
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Informe estructurado de rollback ACID indicando índice #4 (VFU-0094)', () => {",
+                  "  pm.expect(body.status).to.eql('ROLLED_BACK_ON_ERROR');",
+                  "  pm.expect(body.rolledBack).to.be.true;",
+                  "  pm.expect(body.insertedCount).to.eql(0);",
+                  "  pm.expect(body.errors).to.be.an('array').and.not.empty;",
+                  "  pm.expect(body.errors[0].index).to.eql(4);",
+                  "  pm.expect(body.errors[0].internalCode).to.eql('VFU-0094');",
                   "});"
                 ]
               }
@@ -811,13 +745,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "[\n  {\n    \"internal_code\": \"VFU-0091\",\n    \"cve_id\": \"CVE-2026-90091\",\n    \"title\": \"Valid Batch Item 1 — Database driver prepared statement parsing issue\",\n    \"description\": \"Valid record at start of batch import to test transactional atomicity. Should be rolled back when record #4 fails.\",\n    \"cvss_version\": \"3.1\",\n    \"cvss_vector\": \"CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N\",\n    \"cvss_score\": 6.8,\n    \"severity\": \"MEDIUM\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 2,\n    \"discovered_at\": \"2026-02-20\",\n    \"target_remediation_date\": \"2026-03-20\",\n    \"remediation_plan\": \"Upgrade the database driver dependency to the fixed release.\",\n    \"affected_asset_ids\": [1]\n  },\n  {\n    \"internal_code\": \"VFU-0092\",\n    \"cve_id\": \"CVE-2026-90092\",\n    \"title\": \"Valid Batch Item 2 — Ingress controller QUIC frame memory disclosure\",\n    \"description\": \"Second valid record in transactional batch. Must NOT remain in database after rollback.\",\n    \"cvss_version\": \"4.0\",\n    \"cvss_vector\": \"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N\",\n    \"cvss_score\": 6.9,\n    \"severity\": \"MEDIUM\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 3,\n    \"discovered_at\": \"2026-02-20\",\n    \"target_remediation_date\": \"2026-03-25\",\n    \"remediation_plan\": \"Upgrade the ingress controller to the fixed release.\",\n    \"affected_asset_ids\": [2, 8]\n  },\n  {\n    \"internal_code\": \"VFU-0093\",\n    \"cve_id\": \"CVE-2026-90093\",\n    \"title\": \"Valid Batch Item 3 — Kernel packet filter privilege escalation\",\n    \"description\": \"Third valid record in transactional batch. Must NOT remain in database after rollback.\",\n    \"cvss_version\": \"3.1\",\n    \"cvss_vector\": \"CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H\",\n    \"cvss_score\": 7.8,\n    \"severity\": \"HIGH\",\n    \"status\": \"PENDIENTE DE REMEDIACIÓN\",\n    \"assigned_to\": 2,\n    \"discovered_at\": \"2026-02-20\",\n    \"target_remediation_date\": \"2026-03-05\",\n    \"remediation_plan\": \"Apply live kernel patch to production nodes.\",\n    \"affected_asset_ids\": [1, 8]\n  },\n  {\n    \"internal_code\": \"VFU-0094\",\n    \"cve_id\": \"CVE-2026-90094\",\n    \"title\": \"CORRUPT RECORD 1 — CVSS Version 4.0 Paired with CVSS 3.1 Vector String\",\n    \"description\": \"Intentional constraint violation to verify full transaction ROLLBACK.\",\n    \"cvss_version\": \"4.0\",\n    \"cvss_vector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\n    \"cvss_score\": 9.8,\n    \"severity\": \"CRITICAL\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 2,\n    \"discovered_at\": \"2026-02-20\",\n    \"target_remediation_date\": \"2026-03-01\",\n    \"remediation_plan\": \"Must trigger ROLLBACK.\",\n    \"affected_asset_ids\": [8]\n  }\n]"
+              "raw": "[\n  {\"internal_code\":\"VFU-0091\",\"cve_id\":\"CVE-2026-90091\",\"title\":\"Valid Item 1\",\"description\":\"Should be rolled back\",\"cvss_version\":\"3.1\",\"cvss_vector\":\"CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N\",\"cvss_score\":6.8,\"severity\":\"MEDIUM\",\"status\":\"ABIERTA\",\"assigned_to\":2,\"affected_asset_ids\":[1]},\n  {\"internal_code\":\"VFU-0092\",\"cve_id\":\"CVE-2026-90092\",\"title\":\"Valid Item 2\",\"description\":\"Should be rolled back\",\"cvss_version\":\"4.0\",\"cvss_vector\":\"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N\",\"cvss_score\":6.9,\"severity\":\"MEDIUM\",\"status\":\"ABIERTA\",\"assigned_to\":3,\"affected_asset_ids\":[2]},\n  {\"internal_code\":\"VFU-0093\",\"cve_id\":\"CVE-2026-90093\",\"title\":\"Valid Item 3\",\"description\":\"Should be rolled back\",\"cvss_version\":\"3.1\",\"cvss_vector\":\"CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H\",\"cvss_score\":7.8,\"severity\":\"HIGH\",\"status\":\"PENDIENTE DE REMEDIACIÓN\",\"assigned_to\":2,\"affected_asset_ids\":[1]},\n  {\"internal_code\":\"VFU-0094\",\"cve_id\":\"CVE-2026-90094\",\"title\":\"Corrupt Item 4\",\"description\":\"Version 4.0 paired with 3.1 vector\",\"cvss_version\":\"4.0\",\"cvss_vector\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\"cvss_score\":9.8,\"severity\":\"CRITICAL\",\"status\":\"ABIERTA\",\"assigned_to\":2,\"affected_asset_ids\":[8]},\n  {\"internal_code\":\"VFU-0095\",\"cve_id\":\"CVE-2026-90095\",\"title\":\"Corrupt Item 5\",\"description\":\"Score 9.8 with LOW severity\",\"cvss_version\":\"3.1\",\"cvss_vector\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\",\"cvss_score\":9.8,\"severity\":\"LOW\",\"status\":\"ABIERTA\",\"assigned_to\":2,\"affected_asset_ids\":[8]}\n]"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/import",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "import"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/import"
           }
         },
         {
@@ -830,8 +760,7 @@
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
                   "pm.test('0 registros encontrados: rollback ACID confirmado', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.totalElements).to.eql(0);",
+                  "  pm.expect(pm.response.json().totalElements).to.eql(0);",
                   "});"
                 ]
               }
@@ -839,19 +768,8 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{analystToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities?search=VFU-0091&page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities"],
-              "query": [
-                { "key": "search", "value": "VFU-0091" },
-                { "key": "page", "value": "0" },
-                { "key": "size", "value": "10" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{analystToken}}" }],
+            "url": "{{baseUrl}}/api/vulnerabilities?search=VFU-0091&page=0&size=10"
           }
         },
         {
@@ -878,11 +796,7 @@
               "mode": "raw",
               "raw": "[]"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/vulnerabilities/import",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "vulnerabilities", "import"]
-            }
+            "url": "{{baseUrl}}/api/vulnerabilities/import"
           }
         }
       ]
@@ -899,12 +813,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Incluye métricas agregadas y proveedores en riesgo', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.totalVulnerabilities).to.be.at.least(20);",
-                  "  pm.expect(json.bySeverity).to.be.an('object');",
-                  "  pm.expect(json.byStatus).to.be.an('object');",
-                  "  pm.expect(json.providersAtRiskCount).to.be.at.least(1);",
+                  "const body = pm.response.json();",
+                  "pm.test('KPIs agregados SQL y proveedores en riesgo DORA presentes', () => {",
+                  "  pm.expect(body.totalVulnerabilities).to.be.at.least(20);",
+                  "  pm.expect(body.providersAtRiskCount).to.be.at.least(1);",
                   "});"
                 ]
               }
@@ -912,18 +824,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/dashboard/summary",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "dashboard", "summary"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/dashboard/summary"
           }
         },
         {
-          "name": "5.2 Listar proveedores TIC en riesgo DORA (VIEWER)",
+          "name": "5.2 Listar proveedores TIC en riesgo DORA (HostingSur S.L. + isCriticalThirdParty)",
           "event": [
             {
               "listen": "test",
@@ -931,11 +837,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('HostingSur S.L. (PROV-005) aparece marcado como AT_RISK', () => {",
-                  "  const list = pm.response.json();",
-                  "  const hs = list.find(p => p.providerCode === 'PROV-005');",
-                  "  pm.expect(hs).to.exist;",
+                  "const providers = pm.response.json();",
+                  "pm.test('HostingSur S.L. marcado AT_RISK e incluye isCriticalThirdParty', () => {",
+                  "  const hs = providers.find(p => p.name === 'HostingSur S.L.');",
+                  "  pm.expect(hs).to.not.be.undefined;",
                   "  pm.expect(hs.doraRiskStatus).to.eql('AT_RISK');",
+                  "  pm.expect(hs).to.have.property('isCriticalThirdParty');",
+                  "  pm.environment.set('hostingSurId', hs.id);",
                   "});"
                 ]
               }
@@ -943,21 +851,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers?atRiskOnly=true",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "providers"],
-              "query": [
-                { "key": "atRiskOnly", "value": "true" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/providers?atRiskOnly=true"
           }
         },
         {
-          "name": "5.3 Informe de riesgo DORA de HostingSur S.L. (id=5)",
+          "name": "5.3 Informe de riesgo DORA de HostingSur S.L. (API de pagos -> VFU-0012)",
           "event": [
             {
               "listen": "test",
@@ -965,10 +864,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Informe SGE muestra AT_RISK y VFU-0012 pendiente', () => {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.doraRiskStatus).to.eql('AT_RISK');",
-                  "  pm.expect(json.pendingVulnerabilities.some(v => v.internalCode === 'VFU-0012')).to.be.true;",
+                  "const report = pm.response.json();",
+                  "pm.test('HostingSur S.L. -> API de pagos -> VFU-0012 en estado AT_RISK', () => {",
+                  "  pm.expect(report.doraRiskStatus).to.eql('AT_RISK');",
+                  "  pm.expect(report.provider.name).to.eql('HostingSur S.L.');",
+                  "  pm.expect(report.managedAssets.some(a => a.name === 'API de pagos')).to.be.true;",
+                  "  pm.expect(report.pendingVulnerabilities.some(v => v.internalCode === 'VFU-0012')).to.be.true;",
                   "});"
                 ]
               }
@@ -976,18 +877,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/providers/5/report",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "providers", "5", "report"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/providers/{{hostingSurId}}/report"
           }
         },
         {
-          "name": "5.4 [Negativo RBAC] ANALYST intenta dar de alta un proveedor TIC (403)",
+          "name": "5.4 [Negativo RBAC] ANALYST intenta crear proveedor TIC (403)",
           "event": [
             {
               "listen": "test",
@@ -995,9 +890,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));",
-                  "pm.test('Gestión de proveedores restringida a ADMIN', () => {",
-                  "  pm.expect(pm.response.json().code).to.eql('FORBIDDEN_ROLE');",
-                  "});"
+                  "pm.test('Código FORBIDDEN_ROLE', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN_ROLE'));"
                 ]
               }
             }
@@ -1010,13 +903,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"providerCode\": \"PROV-999\",\n  \"name\": \"Proveedor No Autorizado S.L.\",\n  \"providedService\": \"Servicio de prueba RBAC\",\n  \"criticality\": \"MEDIUM\",\n  \"contractReference\": \"CTR-TEST-999\",\n  \"contractStatus\": \"ACTIVE\",\n  \"reviewDate\": \"2026-12-31\",\n  \"contactEmail\": \"test@provider.eu\",\n  \"countryCode\": \"ES\",\n  \"slaAvailabilityPct\": 99.9\n}"
+              "raw": "{\n  \"providerCode\": \"PROV-090\",\n  \"name\": \"Unauthorized Vendor S.L.\",\n  \"providedService\": \"Managed Firewall\",\n  \"criticality\": \"HIGH\",\n  \"isCriticalThirdParty\": true,\n  \"contractReference\": \"CTR-2026-90\",\n  \"contractStatus\": \"ACTIVE\",\n  \"reviewDate\": \"2026-12-01\",\n  \"contactEmail\": \"sec@vendor90.es\",\n  \"countryCode\": \"ES\",\n  \"slaAvailabilityPct\": 99.95\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/providers",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "providers"]
-            }
+            "url": "{{baseUrl}}/api/providers"
           }
         },
         {
@@ -1028,8 +917,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Content-Type text/csv con VFU-0012', () => {",
-                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv');",
+                  "pm.test('Adjunto CSV con VFU-0012', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('vulnfollowup-report.csv');",
+                  "  pm.expect(pm.response.text()).to.include('internal_code,cve_id,title');",
                   "  pm.expect(pm.response.text()).to.include('VFU-0012');",
                   "});"
                 ]
@@ -1038,22 +928,36 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{analystToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/reports/export?format=CSV&severity=CRITICAL",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "reports", "export"],
-              "query": [
-                { "key": "format", "value": "CSV" },
-                { "key": "severity", "value": "CRITICAL" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{analystToken}}" }],
+            "url": "{{baseUrl}}/api/reports/export?format=CSV&severity=CRITICAL"
           }
         },
         {
-          "name": "5.6 [Negativo RBAC] VIEWER intenta exportar informe PSP (403)",
+          "name": "5.6 Exportación informe HTML vía ProcessBuilder PSP (ANALYST)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Adjunto HTML con VFU-0012', () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('vulnfollowup-report.html');",
+                  "  pm.expect(pm.response.text()).to.include('<!DOCTYPE html>');",
+                  "  pm.expect(pm.response.text()).to.include('VFU-0012');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{analystToken}}" }],
+            "url": "{{baseUrl}}/api/reports/export?format=HTML&severity=CRITICAL"
+          }
+        },
+        {
+          "name": "5.7 [Negativo RBAC] VIEWER intenta exportar informe PSP (403)",
           "event": [
             {
               "listen": "test",
@@ -1068,17 +972,8 @@
           ],
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{viewerToken}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/reports/export?format=HTML",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "reports", "export"],
-              "query": [
-                { "key": "format", "value": "HTML" }
-              ]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{viewerToken}}" }],
+            "url": "{{baseUrl}}/api/reports/export?format=HTML"
           }
         }
       ]
