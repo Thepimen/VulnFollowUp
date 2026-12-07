@@ -103,7 +103,8 @@ El backend en Java debe cumplir demostrablemente 3 pilares de PSP:
 | `GET` | `/api/dashboard/summary` | DI, AD | Métricas agregadas (MTTR, ratio de abiertas, críticas sin parche). |
 | `GET` | `/api/providers` | SGE, DORA | Catálogo de terceros proveedores de servicios TIC. |
 | `POST` | `/api/providers` | SGE, DORA | Homologación y registro de nuevo proveedor TIC. |
-| `GET` | `/api/providers/{id}/report` | PSP, SGE | Generación asíncrona de informe de riesgo de proveedor mediante `ProcessBuilder`. |
+| `GET` | `/api/providers/{id}/report` | AD, SGE, DORA | Informe consolidado de riesgo DORA de proveedor TIC, activos gestionados y vulnerabilidades abiertas. |
+| `GET` | `/api/reports/export` | PSP, SGE | Exportación de informe ejecutivo (`CSV`/`HTML`) mediante subproceso aislado `ProcessBuilder` (`ADMIN`/`ANALYST`). |
 
 ---
 
@@ -116,4 +117,4 @@ El backend en Java debe cumplir demostrablemente 3 pilares de PSP:
 - **Inglés**: Documentación del contrato API en inglés, glosario bilingüe de 30 términos y executive summary.
 - **IPE II**: Lean Canvas, DAFO, presupuesto económico, cronograma y actas de equipo.
 - **Digitalización**: Diagrama de flujo de datos, informe de transformación y mapa de tecnologías.
-- **Sostenibilidad**: Reducción de consumo de red (-97%), paginación eficiente y decálogo Green Software.
+- **Sostenibilidad**: Reducción de consumo de red (-99,59 % en 5.000 registros con paginación SQL `Specification` + `Pageable`), compresión HTTP, caché offline Room y decálogo Green Software.
