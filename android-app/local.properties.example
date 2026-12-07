@@ -1,0 +1,14 @@
+# =============================================================================
+# VulnFollowUp Android Client — Local Configuration Template
+# Copy this file to `android-app/local.properties` (git-ignored).
+# =============================================================================
+
+# Path to your local Android SDK installation (Android Studio sets this automatically)
+# Windows example: sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk
+# macOS example:   sdk.dir=/Users/<user>/Library/Android/sdk
+# Linux example:   sdk.dir=/home/<user>/Android/Sdk
+
+# Spring Boot HTTPS REST API Base URL (must end with '/')
+# - Android Emulator -> Host loopback: https://10.0.2.2:8443/
+# - Physical device on same LAN:       https://192.168.1.X:8443/
+vulnfollowup.api.baseUrl=https://10.0.2.2:8443/

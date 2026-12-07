@@ -1,47 +1,61 @@
-# Android Mobile Client - VulnFollowUp
+# VulnFollowUp — Android Mobile Client (`android-app/`)
 
-Mobile client for Android providing on-call security engineers and IT managers with real-time access to critical alerts, vulnerability status tracking, and offline consultation.
-
----
-
-## Technical Scope & DAM Modules
-
-- **Programación Multimedia y Dispositivos Móviles (PMDM)**:
-  - **Local Persistence & Offline First**: Local cache using Room (SQLite abstraction) or structured offline database to allow consulting assets and open vulnerabilities without active network access.
-  - **Network Synchronization**: Background sync using `WorkManager` or asynchronous Coroutines to push status updates and reconcile with the REST API.
-  - **Mobile UX/UI**: Clean Material Design 3 guidelines, dark mode support, pull-to-refresh, and adaptive layouts for phone and tablet form factors.
-  - **Security**: Secure storage of authentication tokens via Android Keystore / EncryptedSharedPreferences.
+Offline-first native Android application built with **Kotlin 2.0**, **Jetpack Compose (Material 3)**, **Room (SQLite)**, **Retrofit 2 / OkHttp 4**, and **Jetpack DataStore** for field incident analysts operating under the **EU DORA Regulation (2022/2554)**.
 
 ---
 
-## Architecture Structure
+## 1. Architecture & Technical Stack
 
+- **Language & SDK**: Kotlin `2.0.21` (JVM 17), `minSdk = 26` (Android 8.0), `compileSdk = 35`, `targetSdk = 35`.
+- **UI & Accessibility (WCAG 2.1 AA)**: Jetpack Compose + Material 3 unified Obsidian/Sapphire/Ocean/Neon Jade theme, `>= 48dp` interactive touch targets, and non-color-only `SeverityBadge` / `StatusBadge` indicators with explicit TalkBack `contentDescription` semantics.
+- **Networking & JWT Security**:
+  - `VulnFollowUpApi` (Retrofit 2 + Gson) bound 1:1 to the Spring Boot REST contracts (`/api/auth/login`, `/api/vulnerabilities`, `/api/vulnerabilities/{id}`, `/api/vulnerabilities/{id}/status`).
+  - `AuthInterceptor` injects `Authorization: Bearer <token>` on authenticated endpoints and automatically clears expired sessions on `401 Unauthorized`.
+  - **Local Development HTTPS Support**: `network_security_config.xml` forbids cleartext HTTP globally (`cleartextTrafficPermitted="false"`). In `BuildConfig.DEBUG` builds only, `NetworkModule` accepts the local self-signed `PKCS12` certificate generated via `keytool` (`SAN=dns:localhost,ip:127.0.0.1,ip:10.0.2.2`), whereas `release` builds enforce strict system CA and hostname verification.
+- **Offline-First Persistence (`Room` + `DataStore`)**:
+  - `VulnRepository` implements a *network-first with SQLite Room cache fallback* strategy: synced vulnerabilities are persisted in `cached_vulnerabilities`, and if the backend or network is unreachable, cached records are served seamlessly with an explicit **Offline Cache Mode** banner.
+  - Role-aware lifecycle transitions (`ABIERTA -> PENDIENTE DE REMEDIACIÓN -> RESUELTA -> CERRADA`) enforce RBAC directly in `VulnerabilityDetailScreen` (`VIEWER` read-only; `CERRADA` restricted to `ADMIN`).
+
+---
+
+## 2. Prerequisites
+
+- **Android Studio Ladybug (2024.2.1+)** or newer
+- **Android SDK Platform 35** (`platforms;android-35`) & Build-Tools `35.0.0+`
+- **JDK 17 or JDK 21 LTS**
+- Running **VulnFollowUp Spring Boot Backend** over HTTPS (`https://localhost:8443`) with its local `.p12` certificate generated (see root `README.md`)
+
+---
+
+## 3. Configuring Backend URL (`local.properties`)
+
+1. Copy `local.properties.example` to `local.properties` inside `android-app/` (`local.properties` is git-ignored):
+   ```bash
+   cp local.properties.example local.properties
+   ```
+2. Set `sdk.dir` (configured automatically when opened in Android Studio) and `vulnfollowup.api.baseUrl`:
+   - **Android Emulator** (maps host `localhost` to `10.0.2.2`):
+     ```properties
+     vulnfollowup.api.baseUrl=https://10.0.2.2:8443/
+     ```
+   - **Physical Android Device** on the same Wi-Fi/LAN (replace with your computer's LAN IP and include that IP in the `keytool` SAN if needed):
+     ```properties
+     vulnfollowup.api.baseUrl=https://192.168.1.50:8443/
+     ```
+
+---
+
+## 4. Building & Running
+
+### From Terminal (Gradle Wrapper)
+```bash
+cd android-app
+./gradlew assembleDebug
 ```
-android-app/
-├── app/
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/com/vulnfollowup/mobile/
-│   │   │   │   ├── data/
-│   │   │   │   │   ├── local/      # Room database, DAOs, Entity models
-│   │   │   │   │   ├── remote/     # Retrofit / OkHttp API clients & DTOs
-│   │   │   │   │   └── repository/ # Single source of truth (Network + Cache)
-│   │   │   │   ├── ui/
-│   │   │   │   │   ├── dashboard/  # Summary dashboard and KPI cards
-│   │   │   │   │   ├── list/       # Vulnerability RecyclerView / LazyColumn
-│   │   │   │   │   └── detail/     # Vulnerability assessment and triage view
-│   │   │   │   └── util/           # Network monitoring, converters, formatters
-│   │   │   ├── res/                # Layouts, drawables, strings, color themes
-│   │   │   └── AndroidManifest.xml
-│   └── build.gradle
-└── build.gradle
-```
+*(On Windows PowerShell: `.\gradlew.bat assembleDebug`)*
 
----
-
-## Target Features
-
-- Dashboard displaying high and critical severity alerts.
-- Filterable list of vulnerabilities cached locally.
-- Detail view showing CVSS score, vector breakdown, affected assets, and ICT vendor.
-- Status quick-actions for authorized roles (`ANALYST`, `ADMIN`).
+### From Android Studio
+1. Open the **`android-app`** directory as an existing project in Android Studio.
+2. Let Gradle sync complete (`libs.versions.toml` + KSP Room code generation).
+3. Start an Android Virtual Device (API 26–35) and click **Run `app`**.
+4. Log in with any of the seeded RBAC accounts (`admin_dora` / `AdminDora#2026!`, `analyst_soc` / `AnalystSoc#2026!`, `auditor_viewer` / `ViewerDora#2026!`).
