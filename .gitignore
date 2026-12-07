@@ -140,3 +140,9 @@ output-metadata.json
 database/data/
 database/backups/
 *.db-journal
+
+# ------------------------------------------
+# Local AI Tooling & Generated Graphs
+# ------------------------------------------
+.agents/
+graphify-out/

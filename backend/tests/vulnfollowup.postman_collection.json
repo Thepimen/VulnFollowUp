@@ -701,7 +701,94 @@
       "name": "04. Importación Masiva JSON y Rollback ACID (CU-06)",
       "item": [
         {
-          "name": "4.1 [Rollback Test] Lote JSON con 4.º registro corrupto (400)",
+          "name": "4.1 [Positivo] Importación masiva JSON válida (200 OK — COMMITTED)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = String(Date.now()).slice(-6);",
+                  "pm.environment.set('batchValidCode1', 'VFU-' + suffix + '1');",
+                  "pm.environment.set('batchValidCve1', 'CVE-2026-' + suffix + '1');",
+                  "pm.environment.set('batchValidCode2', 'VFU-' + suffix + '2');",
+                  "pm.environment.set('batchValidCve2', 'CVE-2026-' + suffix + '2');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK al importar lote JSON válido', () => pm.response.to.have.status(200));",
+                  "pm.test('Transacción confirmada (COMMITTED) con 2 registros insertados y sin rollback', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('COMMITTED');",
+                  "  pm.expect(json.totalSubmitted).to.eql(2);",
+                  "  pm.expect(json.insertedCount).to.eql(2);",
+                  "  pm.expect(json.rolledBack).to.be.false;",
+                  "  pm.expect(json.errors).to.be.an('array').that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{analystToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"internal_code\": \"{{batchValidCode1}}\",\n    \"cve_id\": \"{{batchValidCve1}}\",\n    \"title\": \"Lote Válido 1 — Validación insuficiente de cabeceras en driver JDBC\",\n    \"description\": \"Registro válido CVSS 3.1 para verificar la importación masiva JSON transaccional con COMMIT completo.\",\n    \"cvss_version\": \"3.1\",\n    \"cvss_vector\": \"CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N\",\n    \"cvss_score\": 6.8,\n    \"severity\": \"MEDIUM\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 2,\n    \"discovered_at\": \"2026-12-06\",\n    \"target_remediation_date\": \"2026-12-28\",\n    \"remediation_plan\": \"Actualizar la dependencia del driver JDBC a la versión corregida y validar en staging.\",\n    \"affected_asset_ids\": [1]\n  },\n  {\n    \"internal_code\": \"{{batchValidCode2}}\",\n    \"cve_id\": \"{{batchValidCve2}}\",\n    \"title\": \"Lote Válido 2 — Exposición de metadatos en controlador Ingress QUIC\",\n    \"description\": \"Registro válido CVSS 4.0 incluido en el mismo lote JSON para confirmar compatibilidad dual v3.1/v4.0.\",\n    \"cvss_version\": \"4.0\",\n    \"cvss_vector\": \"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N\",\n    \"cvss_score\": 6.9,\n    \"severity\": \"MEDIUM\",\n    \"status\": \"ABIERTA\",\n    \"assigned_to\": 3,\n    \"discovered_at\": \"2026-12-06\",\n    \"target_remediation_date\": \"2026-12-30\",\n    \"remediation_plan\": \"Actualizar el controlador Ingress y restringir cabeceras de diagnóstico en producción.\",\n    \"affected_asset_ids\": [2, 8]\n  }\n]"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/vulnerabilities/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "vulnerabilities", "import"]
+            }
+          }
+        },
+        {
+          "name": "4.2 Verificar persistencia del lote válido (registro existe en BD)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Registro importado persistido correctamente en PostgreSQL', () => {",
+                  "  const json = pm.response.json();",
+                  "  const expectedCode = pm.environment.get('batchValidCode1');",
+                  "  pm.expect(json.totalElements).to.eql(1);",
+                  "  pm.expect(json.content[0].internalCode).to.eql(expectedCode);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{analystToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/vulnerabilities?search={{batchValidCode1}}&page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "vulnerabilities"],
+              "query": [
+                { "key": "search", "value": "{{batchValidCode1}}" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.3 [Rollback Test] Lote JSON con 4.º registro corrupto (400)",
           "event": [
             {
               "listen": "test",
@@ -734,7 +821,7 @@
           }
         },
         {
-          "name": "4.2 Verificar Rollback total (VFU-0091 NO existe en BD)",
+          "name": "4.4 Verificar Rollback total (VFU-0091 NO existe en BD)",
           "event": [
             {
               "listen": "test",
@@ -768,7 +855,7 @@
           }
         },
         {
-          "name": "4.3 [Negativo RBAC] VIEWER intenta importar lote JSON (403)",
+          "name": "4.5 [Negativo RBAC] VIEWER intenta importar lote JSON (403)",
           "event": [
             {
               "listen": "test",
