@@ -34,7 +34,7 @@ Under the European Union **Digital Operational Resilience Act (DORA)**, financia
 | **Database** | **PostgreSQL `15+`** (`org.postgresql:postgresql`) | 3NF relational schema, CVSS v3.1/v4.0 `CHECK` constraints, append-only `audit_logs` triggers, composite pagination indexes |
 | **Desktop / Web SPA** | **React `18.3`** · **TypeScript `5.6`** · **Vite `5.4`** | GSAP `3.14` (`ScrollTrigger`), WCAG 2.1 AA dark/light token system, 3D Landing, Executive DORA Dashboard, Slide-Over Inspector & Offline Demo Store |
 | **Android Client** | **Kotlin `2.0.21`** · **AGP `8.7.3`** · Gradle `8.9` (`minSdk 26`, `targetSdk 35`) | Jetpack Compose (Material 3 BOM `2024.10.01`), Room `2.6.1` (KSP SQLite offline cache), Retrofit `2.11` / OkHttp `4.12`, Jetpack DataStore |
-| **QA & Testing** | **JUnit 5** · **Testcontainers** (`postgres:15-alpine`) · **Postman** | 28 automated backend unit/integration/concurrency tests + reproducible Postman API suite |
+| **QA & Testing** | **JUnit 5** · **Testcontainers** (`postgres:16-alpine`) · **Postman** | 31 fast unit/security/controller/PSP concurrency tests + PostgreSQL 16 Testcontainers integration suite + 33-request Postman HTTPS suite |
 
 ---
 
@@ -50,7 +50,7 @@ VulnFollowUp/
 ├── database/                # PostgreSQL 3NF DDL & synthetic seed scripts
 │   ├── schema/01_schema.sql # Canonical tables, CHECK constraints, indexes & audit triggers
 │   ├── seed/02_seed_data.sql# 4 RBAC users, 5 DORA ICT providers, 8 assets & 20 synthetic CVEs
-│   └── er-diagram.md        # Entity-Relationship model (Mermaid + PNG diagrams)
+│   └── er-diagram.md        # Entity-Relationship model (Mermaid diagram & schema reference)
 ├── data/                    # JSON datasets (20 valid CVEs + atomic rollback test batch VFU-0091..0094)
 ├── desktop-client/          # React 18 + TypeScript + Vite SPA (WCAG 2.1 AA, 3D Landing & DORA Console)
 ├── android-app/             # Native Android Kotlin + Jetpack Compose + Room offline-first client
@@ -87,11 +87,11 @@ flowchart LR
 - **Node.js `18 LTS+`** & `npm` (for `desktop-client/`)
 - **Android Studio Ladybug (`2024.2.1+`)** with **Android SDK 35** (for `android-app/`)
 
-### Environment Files Setup
-No real credentials or certificates are committed to Git. Copy the provided templates before running:
+### Environment Files Setup (Mandatory Before Boot)
+No real credentials, JWT secrets, or TLS keystores are committed to Git, and `backend/src/main/resources/application.properties` deliberately omits hardcoded secret fallbacks (`DB_PASSWORD`, `SSL_KEYSTORE_PASSWORD`, `JWT_SECRET`). You **must** copy the provided templates into `.env` before starting Docker Compose or Spring Boot:
 
 ```bash
-# 1. Root / Backend environment template
+# 1. Root / Backend environment template (auto-imported by Docker Compose & Spring Boot)
 cp .env.example .env
 
 # 2. Desktop SPA environment template
@@ -101,11 +101,11 @@ cp desktop-client/.env.example desktop-client/.env.local
 cp android-app/local.properties.example android-app/local.properties
 ```
 
-Key backend variables defined in [`.env.example`](.env.example) (all mapped with safe local defaults in `backend/src/main/resources/application.properties`):
-- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` — PostgreSQL JDBC connection.
-- `JWT_SECRET` (minimum 32 UTF-8 bytes for `HS256`), `JWT_EXPIRATION_SECONDS`.
-- `SERVER_PORT=8443`, `SSL_ENABLED=true`, `SSL_KEYSTORE_PATH=file:./certs/vulnfollowup-local.p12`, `SSL_KEYSTORE_PASSWORD=changeit`, `SSL_KEY_ALIAS=vulnfollowup`.
-- `CORS_ALLOWED_ORIGINS` — Comma-separated allowed frontend origins.
+Key backend variables defined in [`.env.example`](.env.example):
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (`POSTGRES_PASSWORD`) — PostgreSQL JDBC connection (**required**).
+- `JWT_SECRET` (minimum 32 UTF-8 bytes for `HS256`, **required**), `JWT_EXPIRATION_SECONDS`.
+- `SERVER_PORT=8443`, `SSL_ENABLED=true`, `SSL_KEYSTORE_PATH=file:./certs/vulnfollowup-local.p12`, `SSL_KEYSTORE_PASSWORD` (**required** when `SSL_ENABLED=true`), `SSL_KEY_ALIAS=vulnfollowup`.
+- `CORS_ALLOWED_ORIGINS` — Comma-separated allowed frontend origins (`localhost` and `127.0.0.1`).
 
 ---
 
@@ -255,17 +255,19 @@ mvn verify -Pintegration
 ```
 
 ### Postman Collection (`backend/tests/`)
-1. Open **Postman** and import [`backend/tests/VulnFollowUp_Hito60.postman_collection.json`](backend/tests/VulnFollowUp_Hito60.postman_collection.json) and [`backend/tests/VulnFollowUp_Local_HTTPS.postman_environment.json`](backend/tests/VulnFollowUp_Local_HTTPS.postman_environment.json).
+1. Open **Postman** and import the canonical unified suite [`backend/tests/vulnfollowup.postman_collection.json`](backend/tests/vulnfollowup.postman_collection.json) (**5 folders · 33 automated requests**) together with [`backend/tests/vulnfollowup.postman_environment.json`](backend/tests/vulnfollowup.postman_environment.json).
 2. In **Postman -> Settings -> General**, turn **OFF** *"SSL certificate verification"* so Postman accepts the local `keytool` self-signed certificate on `https://localhost:8443`.
-3. Select the **VulnFollowUp Local HTTPS (8443)** environment and run the collection to verify login across all 3 roles, negative RBAC (`401`/`403`), CVSS v3.1/v4.0 validation (`400`), comments/audit trail, 20-item atomic JSON import & `VFU-0094` rollback, `HostingSur S.L.` DORA risk report, and `ProcessBuilder` CSV/HTML exports.
+3. Select the **VulnFollowUp — Local HTTPS (8443)** environment and run the collection to verify HTTPS security headers, login across all 3 RBAC roles, negative RBAC (`401`/`403`), SQL pagination & provider search, CVSS v3.1/v4.0 syntax/coherence validation (`400`), illegal state transition (`409`), `remediation_comments` + `audit_logs`, 20-item concurrent `ExecutorService` batch import, atomic `VFU-0094` rollback (`ROLLED_BACK_ON_ERROR`), `HostingSur S.L.` DORA risk report (`isCriticalThirdParty`), and `ProcessBuilder` CSV/HTML exports.
 
 ---
 
 ## 9. UI/UX Design & Prototypes
 
-- **Wireframes, Navigation Flows & WCAG 2.1 AA Contrast Audit**: [`docs/ui/wireframes-and-accessibility.md`](docs/ui/wireframes-and-accessibility.md) (alongside static `.png` / `.pdf` backup exports in `docs/ui/`).
-- **Interactive Prototypes**:
-  > **Mobile Prototype (Figma):** [Pending public read-only link — replace before final submission]
+- **High-Fidelity Mobile Prototype (9 Screens · `393 × 852 px` · OLED Dark Mode & RBAC Views)**:
+  - **Interactive Figma Design:** [Open VulnFollowUp Prototype in Figma](https://www.figma.com/design/cF3ZcVwcCMw283OEpzPa13/Sin-t%C3%ADtulo?node-id=0-1)
+  - **Editable Local Backup (`.fig`):** [`docs/ui/figma/diseño.fig`](docs/ui/figma/dise%C3%B1o.fig) (import directly via *Figma -> File -> Import*)
+  - **Screen Gallery & UX/UI Decisions:** [`docs/ui/figma/README.md`](docs/ui/figma/README.md) (9 static PNG captures in `docs/ui/figma/screens/`)
+- **Wireframes, Navigation Flows & WCAG 2.1 AA Contrast Audit**: [`docs/ui/wireframes-and-accessibility.md`](docs/ui/wireframes-and-accessibility.md).
 
 ---
 
