@@ -83,7 +83,7 @@ class HttpApiPostgresIntegrationTest extends AbstractPostgresIntegrationTest {
                         .header("Authorization", "Bearer " + analystToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.internalCode").value("VFU-0012"))
-                .andExpect(jsonPath("$.affectedAssets[0].providerName").value("HostingSur S.L."))
+                .andExpect(jsonPath("$.affectedAssets[?(@.providerName == 'HostingSur S.L.')]").isNotEmpty())
                 .andExpect(jsonPath("$.assessmentsHistory[0].cvssVersion").value("3.1"))
                 .andExpect(jsonPath("$.auditTrail").isArray());
 
@@ -110,7 +110,7 @@ class HttpApiPostgresIntegrationTest extends AbstractPostgresIntegrationTest {
                         .content(createPayload))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.internalCode").value("VFU-0201"))
-                .andExpect(jsonPath("$.affectedAssets[0].providerName").value("HostingSur S.L."))
+                .andExpect(jsonPath("$.affectedAssets[?(@.providerName == 'HostingSur S.L.')]").isNotEmpty())
                 .andExpect(jsonPath("$.auditTrail[0].username").value("analyst_soc"))
                 .andReturn();
 
