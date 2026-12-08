@@ -293,15 +293,24 @@ class PostgresBackendIntegrationTest extends AbstractPostgresIntegrationTest {
         );
         assertTrue(cvssEx.getMessage().contains("Incoherencia CVSS"));
 
-        // 4.3 Salto ilegal ABIERTA -> CERRADA rechazado sin añadir filas en audit_logs
+        // 4.3a ANALYST rechazado al intentar cerrar a CERRADA (RBAC 403 ForbiddenOperationException)
         assertEquals(VulnerabilityStatus.ABIERTA, vfu0001.getStatus());
         long auditsBeforeIllegalTransition = auditLogRepository.countByVulnerabilityId(vfu0001.getId());
+        assertThrows(SecurityException.class,
+                () -> vulnerabilityService.changeStatus(
+                        vfu0001.getId(),
+                        VulnerabilityStatus.CERRADA,
+                        "Intento de cierre por analista no autorizado",
+                        analystSoc
+                )
+        );
+        // 4.3b Salto ilegal ABIERTA -> CERRADA por ADMIN rechazado sin añadir filas en audit_logs
         assertThrows(IllegalStateException.class,
                 () -> vulnerabilityService.changeStatus(
                         vfu0001.getId(),
                         VulnerabilityStatus.CERRADA,
                         "Intento de cerrar directamente desde ABIERTA",
-                        analystSoc
+                        admin
                 )
         );
         assertEquals(auditsBeforeIllegalTransition, auditLogRepository.countByVulnerabilityId(vfu0001.getId()));

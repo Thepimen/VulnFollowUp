@@ -68,7 +68,10 @@ class HttpApiPostgresIntegrationTest extends AbstractPostgresIntegrationTest {
                 .andExpect(jsonPath("$.content[?(@.internalCode == 'VFU-0012')]").isNotEmpty());
 
         // 1b. GET /api/assets?search=API de pagos devuelve openVulnerabilitiesCount real (>= 1)
-        mockMvc.perform(get("/api/assets?search=API%20de%20pagos&page=0&size=5")
+        mockMvc.perform(get("/api/assets")
+                        .param("search", "API de pagos")
+                        .param("page", "0")
+                        .param("size", "5")
                         .header("Authorization", "Bearer " + analystToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].assetCode").value("AST-PAY-008"))
