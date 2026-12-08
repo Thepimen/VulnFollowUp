@@ -36,6 +36,7 @@ export class ApiClientError extends Error {
   public readonly code: string;
   public readonly details: FieldIssueDTO[];
   public readonly isNetworkError: boolean;
+  public readonly batchResult?: BatchImportResultDTO;
 
   constructor(options: {
     message: string;
@@ -43,6 +44,7 @@ export class ApiClientError extends Error {
     code: string;
     details?: FieldIssueDTO[];
     isNetworkError?: boolean;
+    batchResult?: BatchImportResultDTO;
   }) {
     super(options.message);
     this.name = 'ApiClientError';
@@ -50,6 +52,7 @@ export class ApiClientError extends Error {
     this.code = options.code;
     this.details = options.details ?? [];
     this.isNetworkError = options.isNetworkError ?? false;
+    this.batchResult = options.batchResult;
   }
 }
 
@@ -98,12 +101,38 @@ export function setStoredUser(user: UserSummaryDTO | null): void {
 async function parseErrorResponse(response: Response): Promise<ApiClientError> {
   const fallbackMessage = `Error HTTP ${response.status} (${response.statusText || 'Error de servidor'})`;
   try {
-    const body = (await response.json()) as Partial<ApiErrorResponse>;
+    const raw = (await response.json()) as Partial<ApiErrorResponse> &
+      Partial<BatchImportResultDTO>;
+
+    // Detect structured ACID rollback payload from POST /api/vulnerabilities/import
+    if (raw.rolledBack === true && Array.isArray(raw.errors)) {
+      const batchResult: BatchImportResultDTO = {
+        jobId: raw.jobId ?? 'batch-rollback',
+        status: raw.status ?? 'ROLLED_BACK_ON_ERROR',
+        totalSubmitted: raw.totalSubmitted ?? 0,
+        insertedCount: raw.insertedCount ?? 0,
+        rolledBack: true,
+        workerThreadsUsed: raw.workerThreadsUsed ?? 1,
+        executionTimeMs: raw.executionTimeMs ?? 0,
+        errors: raw.errors,
+      };
+      const first = batchResult.errors[0];
+      const summary = first
+        ? `Rollback atómico (${batchResult.status}): fallo en registro #${first.index} (${first.internalCode}) · ${first.field}: ${first.message}`
+        : `Rollback atómico ejecutado (${batchResult.status}): 0 de ${batchResult.totalSubmitted} registros insertados.`;
+      return new ApiClientError({
+        message: summary,
+        status: response.status,
+        code: batchResult.status,
+        batchResult,
+      });
+    }
+
     return new ApiClientError({
-      message: body.message || fallbackMessage,
-      status: body.status ?? response.status,
-      code: body.code || `HTTP_${response.status}`,
-      details: body.details ?? [],
+      message: raw.message || fallbackMessage,
+      status: raw.status ?? response.status,
+      code: raw.code || `HTTP_${response.status}`,
+      details: raw.details ?? [],
     });
   } catch {
     return new ApiClientError({

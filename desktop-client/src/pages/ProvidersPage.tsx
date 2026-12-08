@@ -309,11 +309,27 @@ export const ProvidersPage: React.FC = () => {
                       onClick={() => setSelectedProviderId(prov.id)}
                     >
                       <td>
-                        <div style={{ fontWeight: 700 }}>
-                          {prov.name}{' '}
+                        <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span>{prov.name}</span>
                           <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
                             ({prov.providerCode})
                           </span>
+                          {prov.isCriticalThirdParty && (
+                            <span
+                              className="mono"
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: '999px',
+                                border: '1px solid var(--brand-ocean)',
+                                color: 'var(--brand-ocean)',
+                                letterSpacing: '0.03em',
+                              }}
+                            >
+                              DORA CRÍTICO
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
                           {prov.providedService} · Rev.{' '}
@@ -374,7 +390,24 @@ export const ProvidersPage: React.FC = () => {
           ) : (
             <>
               <div className="panel-header-bar">
-                <h2 className="panel-title">Informe DORA: {doraReport.provider.name}</h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h2 className="panel-title">Informe DORA: {doraReport.provider.name}</h2>
+                  {doraReport.provider.isCriticalThirdParty && (
+                    <span
+                      className="mono"
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: '999px',
+                        border: '1px solid var(--brand-ocean)',
+                        color: 'var(--brand-ocean)',
+                      }}
+                    >
+                      DORA ART. 28 CRÍTICO
+                    </span>
+                  )}
+                </div>
                 <DoraRiskBadge riskStatus={doraReport.doraRiskStatus} />
               </div>
 

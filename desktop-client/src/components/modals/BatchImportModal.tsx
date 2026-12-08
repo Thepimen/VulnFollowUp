@@ -4,6 +4,7 @@ import {
   OFFICIAL_ROLLBACK_TEST_BATCH_JSON,
   VALID_SAMPLE_BATCH_JSON,
 } from '../../services/demoStore';
+import { ApiClientError } from '../../services/apiClient';
 import type { BatchImportResultDTO } from '../../types/api';
 
 interface BatchImportModalProps {
@@ -20,6 +21,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   const [rawJson, setRawJson] = useState(OFFICIAL_ROLLBACK_TEST_BATCH_JSON);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<BatchImportResultDTO | null>(null);
+  const [rollbackResult, setRollbackResult] = useState<BatchImportResultDTO | null>(null);
   const [rollbackError, setRollbackError] = useState<string | null>(null);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -28,12 +30,14 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     const text = await file.text();
     setRawJson(text);
     setResult(null);
+    setRollbackResult(null);
     setRollbackError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setResult(null);
+    setRollbackResult(null);
     setRollbackError(null);
 
     try {
@@ -48,6 +52,9 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
       const response = await onImport(rawJson);
       setResult(response);
     } catch (err) {
+      if (err instanceof ApiClientError && err.batchResult) {
+        setRollbackResult(err.batchResult);
+      }
       setRollbackError(
         err instanceof Error
           ? err.message
@@ -76,6 +83,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               onClick={() => {
                 setRawJson(OFFICIAL_ROLLBACK_TEST_BATCH_JSON);
                 setResult(null);
+                setRollbackResult(null);
                 setRollbackError(null);
               }}
             >
@@ -87,6 +95,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               onClick={() => {
                 setRawJson(VALID_SAMPLE_BATCH_JSON);
                 setResult(null);
+                setRollbackResult(null);
                 setRollbackError(null);
               }}
             >
@@ -116,7 +125,30 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
         {rollbackError && (
           <div className="inline-alert inline-alert-error" role="alert">
-            <strong>ROLLBACK TRANSACCIONAL (ACID):</strong> {rollbackError}
+            <div>
+              <strong>ROLLBACK TRANSACCIONAL (ACID):</strong> {rollbackError}
+            </div>
+            {rollbackResult && (
+              <div style={{ marginTop: '10px', fontSize: '0.8rem' }}>
+                <div className="mono" style={{ marginBottom: '6px' }}>
+                  Estado: <strong>{rollbackResult.status}</strong> · Insertados:{' '}
+                  <strong>{rollbackResult.insertedCount}</strong>/{rollbackResult.totalSubmitted} ·
+                  Hilos PSP: <strong>{rollbackResult.workerThreadsUsed}</strong> ({rollbackResult.executionTimeMs} ms)
+                </div>
+                {rollbackResult.errors.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    {rollbackResult.errors.map((item, idx) => (
+                      <li key={`${item.index}-${item.internalCode}-${idx}`}>
+                        <strong className="mono">
+                          #{item.index} {item.internalCode}
+                        </strong>{' '}
+                        (<code className="mono">{item.field}</code>): {item.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
         )}
 
