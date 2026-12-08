@@ -1,7 +1,7 @@
 package com.vulnfollowup.mobile.data.repository
 
 import com.google.gson.Gson
-import com.vulnfollowup.mobile.data.local.SessionManager
+import com.vulnfollowup.mobile.data.local.SessionStorage
 import com.vulnfollowup.mobile.data.local.UserSession
 import com.vulnfollowup.mobile.data.local.VulnerabilityDao
 import com.vulnfollowup.mobile.data.local.VulnerabilityEntity
@@ -32,7 +32,7 @@ data class VulnerabilityDetailResult(
 class VulnRepository(
     private val api: VulnFollowUpApi,
     private val dao: VulnerabilityDao,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionStorage
 ) {
     private val gson = Gson()
 
@@ -137,14 +137,18 @@ class VulnRepository(
     suspend fun transitionStatus(
         id: Int,
         newStatus: String,
-        justification: String
+        justification: String,
+        commentText: String? = null,
+        evidenceUrl: String? = null
     ): Result<VulnerabilityDetailDto> {
         return try {
             val updated = api.updateVulnerabilityStatus(
                 id = id,
                 request = StatusTransitionRequestDto(
                     newStatus = newStatus,
-                    justification = justification.trim()
+                    justification = justification.trim(),
+                    commentText = commentText?.trim()?.takeIf { it.isNotEmpty() },
+                    evidenceUrl = evidenceUrl?.trim()?.takeIf { it.isNotEmpty() }
                 )
             )
             dao.upsertOne(updated.toEntity(System.currentTimeMillis()))
@@ -245,5 +249,6 @@ private fun VulnerabilityEntity.toFallbackDetailDto(): VulnerabilityDetailDto =
         affectedAssetsCount = affectedAssetsCount,
         primaryProviderName = primaryProviderName,
         affectedAssets = emptyList(),
+        comments = emptyList(),
         auditTrail = emptyList()
     )

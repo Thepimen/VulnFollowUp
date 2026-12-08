@@ -35,11 +35,17 @@ data class UserSession(
         get() = role == "ADMIN"
 }
 
+interface SessionStorage {
+    fun currentAccessToken(): String?
+    suspend fun saveSession(session: UserSession)
+    suspend fun clearSession()
+}
+
 /**
  * Manages authenticated JWT session state via Jetpack DataStore Preferences
  * and exposes synchronous token lookup for OkHttp's AuthInterceptor.
  */
-class SessionManager(context: Context) {
+class SessionManager(context: Context) : SessionStorage {
 
     private val dataStore = context.applicationContext.sessionDataStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -71,9 +77,9 @@ class SessionManager(context: Context) {
         initialValue = null
     )
 
-    fun currentAccessToken(): String? = cachedToken ?: sessionState.value?.accessToken
+    override fun currentAccessToken(): String? = cachedToken ?: sessionState.value?.accessToken
 
-    suspend fun saveSession(session: UserSession) {
+    override suspend fun saveSession(session: UserSession) {
         cachedToken = session.accessToken
         dataStore.edit { prefs ->
             prefs[KEY_TOKEN] = session.accessToken
@@ -84,7 +90,7 @@ class SessionManager(context: Context) {
         }
     }
 
-    suspend fun clearSession() {
+    override suspend fun clearSession() {
         cachedToken = null
         dataStore.edit { it.clear() }
     }

@@ -76,6 +76,16 @@ data class AuditLogDto(
     val createdAt: String
 )
 
+data class RemediationCommentDto(
+    val id: Int,
+    val vulnerabilityId: Int,
+    val userId: Int,
+    val username: String,
+    val commentText: String,
+    val evidenceUrl: String?,
+    val createdAt: String
+)
+
 data class VulnerabilityDetailDto(
     val id: Int,
     val internalCode: String,
@@ -95,13 +105,15 @@ data class VulnerabilityDetailDto(
     val affectedAssetsCount: Int,
     val primaryProviderName: String?,
     val affectedAssets: List<AssetSummaryDto> = emptyList(),
+    val comments: List<RemediationCommentDto> = emptyList(),
     val auditTrail: List<AuditLogDto> = emptyList()
 )
 
 data class StatusTransitionRequestDto(
     val newStatus: String,
     val justification: String,
-    val commentText: String? = null
+    val commentText: String? = null,
+    val evidenceUrl: String? = null
 )
 
 data class ApiErrorDto(
