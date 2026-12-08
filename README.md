@@ -23,8 +23,8 @@ Under the European Union **Digital Operational Resilience Act (DORA)**, financia
 - **Audited Lifecycle & PSP Concurrency**: Enforces a 4-state remediation workflow (`ABIERTA -> PENDIENTE DE REMEDIACIÓN -> RESUELTA -> CERRADA`) backed by append-only `audit_logs`, multi-threaded batch processing (`ThreadPoolExecutor` + `ReentrantLock` / `AtomicInteger`), and external OS report generation (`ProcessBuilder`).
 
 ### Development Team
-- **Luis Lázaro Pimentel (`Thepimen`)** — System Architecture & Gitflow, Desktop/Web SPA (`desktop-client/`), Android Offline-First Client (`android-app/`), OpenAPI 3.1 Contract, Database CVSS Constraints & Transversal Modules.
-- **Noelia Cantador (`NoeCB`)** — Spring Boot Backend Core (`backend/`), Spring Security JWT/BCrypt, JPA/Hibernate & JDBC Persistence, PSP Concurrency/`ProcessBuilder` Engine & Database Schema/Seed Hardening.
+- **Noelia Cantador Bosqued (`NoeCB`)** — Spring Boot Backend Core (`backend/`), Spring Security JWT/BCrypt, JPA/Hibernate & JDBC Persistence, Database Schema/Seed Design, Secret Externalization & Figma Mobile UI/UX Prototype (`docs/ui/figma/`).
+- **Luis Lázaro Pimentel (`Thepimen`)** — System Architecture & Gitflow, Desktop/Web SPA (`desktop-client/`), Android Offline-First Client (`android-app/`), OpenAPI 3.1 Contract, CVSS/PSP Concurrency & Process Engine, Postman Unified Suite & Transversal Modules.
 
 ### Verified Technical Stack
 
