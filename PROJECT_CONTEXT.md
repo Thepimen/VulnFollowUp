@@ -17,7 +17,7 @@
 - **Roles Permitidos**:
   1. `ADMIN`: Control total del sistema, gestión de usuarios, proveedores TIC y configuración global.
   2. `ANALYST`: Registro de vulnerabilidades, validación CVSS, vinculación de activos y cambios en el ciclo de vida.
-  3. `VIEWER`: Consulta de lectura en dashboards, inventarios y exportación de informes.
+  3. `VIEWER`: Consulta de solo lectura en dashboards, inventarios de activos, vulnerabilidades y estado de proveedores TIC (sin escritura ni exportación de informes ejecutivos; recibe `403 Forbidden` en `/api/reports/export`).
 - **Mecanismo de Contraseñas**:
   - Almacenamiento obligatorio con **hash criptográfico + salt aleatorio por usuario** (ej. BCrypt con factor de coste $\ge 12$ o Argon2id).
   - Queda terminantemente prohibido almacenar contraseñas en texto plano.
@@ -103,7 +103,8 @@ El backend en Java debe cumplir demostrablemente 3 pilares de PSP:
 | `GET` | `/api/dashboard/summary` | DI, AD | Métricas agregadas (MTTR, ratio de abiertas, críticas sin parche). |
 | `GET` | `/api/providers` | SGE, DORA | Catálogo de terceros proveedores de servicios TIC. |
 | `POST` | `/api/providers` | SGE, DORA | Homologación y registro de nuevo proveedor TIC. |
-| `GET` | `/api/providers/{id}/report` | PSP, SGE | Generación asíncrona de informe de riesgo de proveedor mediante `ProcessBuilder`. |
+| `GET` | `/api/providers/{id}/report` | AD, SGE, DORA | Informe consolidado de riesgo DORA de proveedor TIC, activos gestionados y vulnerabilidades abiertas. |
+| `GET` | `/api/reports/export` | PSP, SGE | Exportación de informe ejecutivo (`CSV`/`HTML`) mediante subproceso aislado `ProcessBuilder` (`ADMIN`/`ANALYST`). |
 
 ---
 
@@ -116,4 +117,4 @@ El backend en Java debe cumplir demostrablemente 3 pilares de PSP:
 - **Inglés**: Documentación del contrato API en inglés, glosario bilingüe de 30 términos y executive summary.
 - **IPE II**: Lean Canvas, DAFO, presupuesto económico, cronograma y actas de equipo.
 - **Digitalización**: Diagrama de flujo de datos, informe de transformación y mapa de tecnologías.
-- **Sostenibilidad**: Reducción de consumo de red (-97%), paginación eficiente y decálogo Green Software.
+- **Sostenibilidad**: Reducción de consumo de red (-99,59 % en 5.000 registros con paginación SQL `Specification` + `Pageable`), compresión HTTP, caché offline Room y decálogo Green Software.

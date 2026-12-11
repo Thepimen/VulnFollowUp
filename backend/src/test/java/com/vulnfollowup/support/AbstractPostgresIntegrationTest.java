@@ -23,7 +23,7 @@ public abstract class AbstractPostgresIntegrationTest {
 
     @SuppressWarnings("resource")
     protected static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:15-alpine")
+            new PostgreSQLContainer<>("postgres:16-alpine")
                     .withDatabaseName("vulnfollowup_test")
                     .withUsername("vfu_test")
                     .withPassword("vfu_test_pwd");
@@ -49,7 +49,7 @@ public abstract class AbstractPostgresIntegrationTest {
         }
         if (!DockerClientFactory.instance().isDockerAvailable()) {
             throw new IllegalStateException(
-                    "Se requiere Docker en ejecución para lanzar el contenedor postgres:15-alpine de las pruebas de integración.");
+                    "Se requiere Docker en ejecución para lanzar el contenedor postgres:16-alpine de las pruebas de integración.");
         }
         POSTGRES.start();
         OfficialDatabaseScripts.load(

@@ -26,10 +26,6 @@ database/
 ├── seed/
 │   └── 02_seed_data.sql           # Synthetic data: 4 users, 5 providers, 8 assets, 20 vulnerabilities, audit trail
 ├── er-diagram.md                  # Mermaid source of the E-R model
-├── database1-schema.sql           # First draft (kept for history, superseded)
-├── database2-schema.sql           # Developer A's PostgreSQL design (kept for history, superseded by schema/01_schema.sql)
-├── database-entity-relationship.png
-├── database-desing2.png
 └── README.md
 ```
 

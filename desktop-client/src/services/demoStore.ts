@@ -14,6 +14,7 @@ import type {
   PaginatedResponse,
   ProviderDoraReportDTO,
   ProviderFilterParams,
+  RemediationCommentDTO,
   ReportExportParams,
   StatusTransitionRequest,
   UserRole,
@@ -24,6 +25,7 @@ import type {
   VulnerabilityStatus,
   VulnerabilitySummaryDTO,
 } from '../types/api';
+import { ApiClientError } from './apiClient';
 import { validateCvssAssessment } from '../utils/cvssValidator';
 import { getAllowedTransitions } from '../utils/lifecycle';
 
@@ -174,6 +176,7 @@ export const INITIAL_DEMO_PROVIDERS: IctProviderDTO[] = [
     name: 'HostingSur S.L.',
     providedService: 'Alojamiento gestionado y pasarela para API de pagos',
     criticality: 'HIGH',
+    isCriticalThirdParty: true,
     contractReference: 'CTR-DORA-2025-HS05',
     contractStatus: 'UNDER_REVIEW',
     reviewDate: '2026-03-15',
@@ -190,6 +193,7 @@ export const INITIAL_DEMO_PROVIDERS: IctProviderDTO[] = [
     name: 'CloudScale European Infrastructure S.A.',
     providedService: 'Infraestructura Cloud IaaS y nodos de cómputo bancario',
     criticality: 'CRITICAL',
+    isCriticalThirdParty: true,
     contractReference: 'CTR-DORA-2024-CS01',
     contractStatus: 'ACTIVE',
     reviewDate: '2026-06-15',
@@ -206,6 +210,7 @@ export const INITIAL_DEMO_PROVIDERS: IctProviderDTO[] = [
     name: 'CyberShield Managed SOC & Edge Networks',
     providedService: 'Gestión perimetral de cortafuegos y SOC 24x7 (MSSP)',
     criticality: 'HIGH',
+    isCriticalThirdParty: true,
     contractReference: 'CTR-DORA-2024-CS03',
     contractStatus: 'ACTIVE',
     reviewDate: '2026-05-20',
@@ -222,6 +227,7 @@ export const INITIAL_DEMO_PROVIDERS: IctProviderDTO[] = [
     name: 'SwiftFin Interbank Connectivity BV',
     providedService: 'Mensajería financiera interbancaria y liquidación SEPA',
     criticality: 'CRITICAL',
+    isCriticalThirdParty: true,
     contractReference: 'CTR-DORA-2024-SF02',
     contractStatus: 'ACTIVE',
     reviewDate: '2026-09-10',
@@ -238,6 +244,7 @@ export const INITIAL_DEMO_PROVIDERS: IctProviderDTO[] = [
     name: 'DevOpsForge Tooling & Identity Solutions',
     providedService: 'Plataforma CI/CD corporativa y directorio de identidades',
     criticality: 'MEDIUM',
+    isCriticalThirdParty: false,
     contractReference: 'CTR-DORA-2024-DF04',
     contractStatus: 'ACTIVE',
     reviewDate: '2026-11-05',
@@ -349,6 +356,7 @@ interface DemoVulnRecord extends VulnerabilitySummaryDTO {
   resolvedAt: string | null;
   affectedAssetIds: number[];
   assessmentsHistory: CvssAssessmentDTO[];
+  comments: RemediationCommentDTO[];
   auditTrail: AuditLogDTO[];
 }
 
@@ -363,7 +371,7 @@ function buildInitialDemoVulns(): DemoVulnRecord[] {
       summary: {
         id: 12,
         internalCode: 'VFU-0012',
-        cveId: 'CVE-2024-21762',
+        cveId: 'CVE-2026-90012',
         title:
           'Ejecución remota de código (RCE) por escritura fuera de límites en pasarela API de pagos',
         status: 'PENDIENTE DE REMEDIACIÓN',
@@ -648,6 +656,21 @@ function buildInitialDemoVulns(): DemoVulnRecord[] {
           ]
         : []),
     ],
+    comments:
+      item.summary.internalCode === 'VFU-0012'
+        ? [
+            {
+              id: 700 + idx,
+              vulnerabilityId: item.summary.id,
+              userId: 2,
+              username: 'analyst_soc',
+              commentText:
+                'Regla WAF de contención activa mientras HostingSur S.L. despliega el parche TLS en la API de pagos.',
+              evidenceUrl: 'https://ci.vulnfollowup.eu/tickets/DORA-0012',
+              createdAt: `${item.summary.discoveredAt}T15:10:00Z`,
+            },
+          ]
+        : [],
   }));
 }
 
@@ -722,7 +745,7 @@ function toDetail(v: DemoVulnRecord): VulnerabilityDetailDTO {
     resolvedAt: v.resolvedAt,
     affectedAssets,
     assessmentsHistory: [...v.assessmentsHistory],
-    comments: [],
+    comments: [...v.comments],
     auditTrail: [...v.auditTrail],
   };
 }
@@ -903,6 +926,7 @@ export const demoStore = {
           assessedAt: nowIso,
         },
       ],
+      comments: [],
       auditTrail: [
         {
           id: ++nextIdCounter,
@@ -951,6 +975,24 @@ export const demoStore = {
     }
 
     const nowIso = new Date().toISOString();
+    const newCommentText = req.commentText?.trim() || '';
+    const newEvidenceUrl = req.evidenceUrl?.trim() || null;
+    const nextComments: RemediationCommentDTO[] =
+      newCommentText || newEvidenceUrl
+        ? [
+            {
+              id: ++nextIdCounter,
+              vulnerabilityId: found.id,
+              userId: actingUser.id,
+              username: actingUser.username,
+              commentText: newCommentText || req.justification.trim(),
+              evidenceUrl: newEvidenceUrl,
+              createdAt: nowIso,
+            },
+            ...found.comments,
+          ]
+        : found.comments;
+
     const updated: DemoVulnRecord = {
       ...found,
       status: req.newStatus,
@@ -960,6 +1002,7 @@ export const demoStore = {
           : req.newStatus === 'ABIERTA'
             ? null
             : found.resolvedAt,
+      comments: nextComments,
       auditTrail: [
         ...found.auditTrail,
         {
@@ -1080,6 +1123,7 @@ export const demoStore = {
     // Validate ALL items atomically first (simulating @Transactional ROLLBACK)
     const staged: DemoVulnRecord[] = [];
     const seenCodes = new Set(vulnsState.map((v) => v.internalCode.toUpperCase()));
+    const validationErrors: BatchImportResultDTO['errors'] = [];
 
     items.forEach((rawItem, index) => {
       const item = rawItem as Record<string, unknown>;
@@ -1092,28 +1136,45 @@ export const demoStore = {
       const description = String(item.description ?? '').trim();
       const assetIdsRaw = (item.affected_asset_ids ?? item.affectedAssetIds) as number[] | undefined;
       const assetIds = Array.isArray(assetIdsRaw) && assetIdsRaw.length > 0 ? assetIdsRaw : [1];
+      const rowCode = code || `ROW-${index + 1}`;
 
       if (!code || !title) {
-        throw new Error(
-          `Registro #${index + 1} inválido: internal_code y title son obligatorios. Transacción revertida (ROLLBACK: 0 insertados).`
-        );
+        validationErrors.push({
+          index: index + 1,
+          internalCode: rowCode,
+          field: !code ? 'internalCode' : 'title',
+          message: 'internal_code y title son obligatorios.',
+        });
+        return;
       }
       if (seenCodes.has(code)) {
-        throw new Error(
-          `Registro #${index + 1} (${code}): ya existe un código interno duplicado. Transacción revertida (ROLLBACK: 0 insertados).`
-        );
+        validationErrors.push({
+          index: index + 1,
+          internalCode: code,
+          field: 'internalCode',
+          message: `Código interno duplicado: ${code}.`,
+        });
+        return;
       }
       if (version !== '3.1' && version !== '4.0') {
-        throw new Error(
-          `Registro #${index + 1} (${code}): cvss_version inválida '${version}'. Transacción revertida (ROLLBACK: 0 insertados).`
-        );
+        validationErrors.push({
+          index: index + 1,
+          internalCode: code,
+          field: 'cvssVersion',
+          message: `Versión CVSS inválida '${version}' (solo 3.1 o 4.0).`,
+        });
+        return;
       }
 
       const check = validateCvssAssessment(version, vector, score, severity);
       if (!check.valid || check.normalizedScore === null) {
-        throw new Error(
-          `ROLLBACK ATÓMICO ejecutado al validar registro #${index + 1} (${code}): ${check.errorMessage} Ninguno de los ${items.length} registros ha sido persistido.`
-        );
+        validationErrors.push({
+          index: index + 1,
+          internalCode: code,
+          field: 'cvssVector',
+          message: check.errorMessage ?? 'Incoherencia CVSS detectada.',
+        });
+        return;
       }
 
       seenCodes.add(code);
@@ -1164,6 +1225,7 @@ export const demoStore = {
             assessedAt: nowIso,
           },
         ],
+        comments: [],
         auditTrail: [
           {
             id: ++nextIdCounter,
@@ -1179,6 +1241,26 @@ export const demoStore = {
         ],
       });
     });
+
+    if (validationErrors.length > 0) {
+      const rollbackPayload: BatchImportResultDTO = {
+        jobId: `demo-rollback-${Date.now()}`,
+        status: 'ROLLED_BACK_ON_ERROR',
+        totalSubmitted: items.length,
+        insertedCount: 0,
+        rolledBack: true,
+        workerThreadsUsed: Math.min(4, items.length),
+        executionTimeMs: Math.max(2, Math.round(performance.now() - start)),
+        errors: validationErrors,
+      };
+      const first = validationErrors[0];
+      throw new ApiClientError({
+        message: `Rollback atómico ejecutado al validar #${first.index} (${first.internalCode}): ${first.message} Ninguno de los ${items.length} registros ha sido persistido.`,
+        status: 400,
+        code: 'ROLLED_BACK_ON_ERROR',
+        batchResult: rollbackPayload,
+      });
+    }
 
     // Commit only if 100% of records passed validation
     vulnsState = [...staged, ...vulnsState];
@@ -1291,6 +1373,7 @@ export const demoStore = {
       name: req.name.trim(),
       providedService: req.providedService.trim(),
       criticality: req.criticality,
+      isCriticalThirdParty: req.isCriticalThirdParty ?? (req.criticality === 'CRITICAL' || req.criticality === 'HIGH'),
       contractReference: req.contractReference.trim(),
       contractStatus: req.contractStatus,
       reviewDate: req.reviewDate,
@@ -1326,6 +1409,7 @@ export const demoStore = {
       name: req.name.trim(),
       providedService: req.providedService.trim(),
       criticality: req.criticality,
+      isCriticalThirdParty: req.isCriticalThirdParty ?? (req.criticality === 'CRITICAL' || req.criticality === 'HIGH'),
       contractReference: req.contractReference.trim(),
       contractStatus: req.contractStatus,
       reviewDate: req.reviewDate,

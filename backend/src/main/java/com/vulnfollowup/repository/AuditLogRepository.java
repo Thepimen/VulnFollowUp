@@ -2,6 +2,7 @@ package com.vulnfollowup.repository;
 
 import java.util.List;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +21,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Integer> {
     // Comprueba si una vulnerabilidad tiene historial de auditoría (impide su borrado)
     boolean existsByVulnerabilityId(Integer vulnerabilityId);
 
-    // Historial de una vulnerabilidad en orden cronológico
+    // Historial de una vulnerabilidad en orden cronológico (con usuario precargado para evitar N+1 y LIE)
+    @EntityGraph(attributePaths = {"user", "vulnerability"})
     List<AuditLog> findByVulnerabilityIdOrderByCreatedAtAscIdAsc(Integer vulnerabilityId);
 }

@@ -6,6 +6,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.vulnfollowup.exception.CvssCoherenceException;
 import com.vulnfollowup.model.enums.CvssSeverity;
 import com.vulnfollowup.model.enums.CvssVersion;
 import com.vulnfollowup.model.enums.ProviderCriticality;
@@ -227,6 +230,14 @@ public final class ApiDtos {
     ) {
     }
 
+    public record BatchImportErrorDto(
+            int index,
+            String internalCode,
+            String field,
+            String message
+    ) {
+    }
+
     public record BatchImportResultDto(
             String jobId,
             String status,
@@ -235,7 +246,7 @@ public final class ApiDtos {
             boolean rolledBack,
             int workerThreadsUsed,
             long executionTimeMs,
-            List<FieldIssueDto> errors
+            List<BatchImportErrorDto> errors
     ) {
     }
 
@@ -245,6 +256,7 @@ public final class ApiDtos {
             String name,
             String providedService,
             ProviderCriticality criticality,
+            @JsonProperty("isCriticalThirdParty") boolean isCriticalThirdParty,
             String contractReference,
             String contractStatus,
             LocalDate reviewDate,
@@ -262,6 +274,7 @@ public final class ApiDtos {
             @NotBlank @Size(min = 2, max = 120) String name,
             @NotBlank @Size(min = 5, max = 150) String providedService,
             @NotNull ProviderCriticality criticality,
+            @JsonProperty("isCriticalThirdParty") @JsonAlias("criticalThirdParty") Boolean isCriticalThirdParty,
             @NotBlank @Size(max = 100) String contractReference,
             @NotBlank String contractStatus,
             @NotNull LocalDate reviewDate,
@@ -294,7 +307,7 @@ public final class ApiDtos {
 
     public static CvssVersion parseCvssVersion(String rawVersion) {
         if (rawVersion == null || rawVersion.isBlank()) {
-            throw new IllegalArgumentException("El campo cvss_version de la evaluación CVSS es obligatorio");
+            throw new CvssCoherenceException("El campo cvss_version de la evaluación CVSS es obligatorio");
         }
         String trimmed = rawVersion.trim();
         if ("V3_1".equals(trimmed)) {
@@ -303,6 +316,10 @@ public final class ApiDtos {
         if ("V4_0".equals(trimmed)) {
             return CvssVersion.V4_0;
         }
-        return CvssVersion.fromDbValue(trimmed);
+        try {
+            return CvssVersion.fromDbValue(trimmed);
+        } catch (IllegalArgumentException ex) {
+            throw new CvssCoherenceException("Incoherencia CVSS: versión no soportada '" + trimmed + "' (use '3.1' o '4.0')");
+        }
     }
 }

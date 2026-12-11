@@ -373,6 +373,11 @@ export const VulnerabilitiesPage: React.FC = () => {
             className="btn"
             disabled={!canWrite || exportingFormat !== null}
             onClick={() => void handleExportReport('CSV')}
+            title={
+              !canWrite
+                ? 'Rol VIEWER: exportación bloqueada (403 Forbidden)'
+                : 'Descargar informe ejecutivo CSV (ProcessBuilder)'
+            }
           >
             {exportingFormat === 'CSV' ? 'Generando...' : 'CSV'}
           </button>
@@ -382,6 +387,11 @@ export const VulnerabilitiesPage: React.FC = () => {
             className="btn"
             disabled={!canWrite || exportingFormat !== null}
             onClick={() => void handleExportReport('HTML')}
+            title={
+              !canWrite
+                ? 'Rol VIEWER: exportación bloqueada (403 Forbidden)'
+                : 'Descargar informe ejecutivo HTML (ProcessBuilder)'
+            }
           >
             {exportingFormat === 'HTML' ? 'Generando...' : 'HTML'}
           </button>

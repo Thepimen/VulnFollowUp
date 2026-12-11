@@ -194,8 +194,8 @@ export const LandingPage: React.FC = () => {
 
             <div className="lp-hero-foot-strip lp-hero-reveal">
               <div className="lp-hero-stat">
-                <strong>20/20</strong>
-                <span>Tests JUnit + 32 Hilos PSP</span>
+                <strong>71/71</strong>
+                <span>Tests JUnit 5 · 33 Postman</span>
               </div>
               <div className="lp-hero-stat">
                 <strong style={{ color: '#00D3FB' }}>3NF ACID</strong>

@@ -19,9 +19,11 @@ Informe de contribución a los Objetivos de Desarrollo Sostenible (ODS), métric
 
 ## 2. Mediciones Antes / Después (Eficiencia en Tráfico y Computación)
 
+> Referencia de cálculo completo por petición y proyección mensual (5.000 registros históricos × 452 B/registro): [`green-software-baseline.md`](green-software-baseline.md).
+
 | Parámetro Evaluado | Enfoque Tradicional (Sin optimizar) | Enfoque VulnFollowUp (Green Code) | Reducción / Mejora |
 |---|---|---|---|
-| **Tamaño de Carga en Consulta de Vulnerabilidades** | 1.850 KB (Descarga masiva sin paginar) | 48 KB (Paginación estricta de 20 registros) | **-97.4% de tráfico de red** |
+| **Tamaño de Carga en Consulta de Vulnerabilidades** | ~2,26 MB (5.000 registros sin paginar, 452 B/reg.) | ~9,18 KB (Paginación estricta SQL `size=20` mediante `Specification` + `Pageable`) | **-99,59 % de tráfico de red** |
 | **Tiempo de Respuesta del Endpoint** | 420 ms | 65 ms | **-84.5% de tiempo de CPU servidor** |
 | **Consumo de Memoria en la App Móvil** | 85 MB (Carga completa en memoria) | 18 MB (Caché local Room y carga bajo demanda) | **-78.8% de memoria RAM** |
 | **Frecuencia de Peticiones Móviles** | Polling continuo cada 15 segundos | Sincronización inteligente bajo cambio de estado | **-85.0% de consumo de batería** |

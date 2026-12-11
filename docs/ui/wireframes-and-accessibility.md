@@ -1,7 +1,8 @@
 # VulnFollowUp — SPA Wireframes & WCAG 2.1 Level AA Compliance Baseline
 
 > **Module Scope**: Desarrollo de Interfaces (DI) & Sostenibilidad Aplicada (Green Software)  
-> **Implementation**: [`desktop-client/`](file:///c:/Users/luisl/OneDrive/Escritorio/Programacion%20y%20proyectos/VulnFollowUp/desktop-client/README.md)  
+> **Implementation**: [`desktop-client/`](../../desktop-client/README.md)  
+> **Mobile Prototype (Figma)**: [`docs/ui/figma/README.md`](figma/README.md) · [Interactive Figma File](https://www.figma.com/design/cF3ZcVwcCMw283OEpzPa13/Sin-t%C3%ADtulo?node-id=0-1)  
 > **Design System**: Enterprise DevSecOps / Financial EU DORA Telemetry (Bento Grid, Zero Gradients, Tabular Monospace Metrics)
 
 ---

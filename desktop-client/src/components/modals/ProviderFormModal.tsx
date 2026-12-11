@@ -27,6 +27,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
   const [name, setName] = useState('');
   const [providedService, setProvidedService] = useState('');
   const [criticality, setCriticality] = useState<ProviderCriticality>('HIGH');
+  const [isCriticalThirdParty, setIsCriticalThirdParty] = useState(true);
   const [contractReference, setContractReference] = useState('CTR-DORA-2026-NEW06');
   const [contractStatus, setContractStatus] = useState<ContractStatus>('ACTIVE');
   const [reviewDate, setReviewDate] = useState('2026-12-15');
@@ -44,6 +45,10 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
       setName(editingProvider.name);
       setProvidedService(editingProvider.providedService);
       setCriticality(editingProvider.criticality);
+      setIsCriticalThirdParty(
+        editingProvider.isCriticalThirdParty ??
+          (editingProvider.criticality === 'CRITICAL' || editingProvider.criticality === 'HIGH')
+      );
       setContractReference(editingProvider.contractReference);
       setContractStatus(editingProvider.contractStatus as ContractStatus);
       setReviewDate(editingProvider.reviewDate);
@@ -55,6 +60,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
       setName('');
       setProvidedService('');
       setCriticality('HIGH');
+      setIsCriticalThirdParty(true);
       setContractReference('CTR-DORA-2026-NEW06');
       setContractStatus('ACTIVE');
       setReviewDate('2026-12-15');
@@ -93,6 +99,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
           name: name.trim(),
           providedService: providedService.trim(),
           criticality,
+          isCriticalThirdParty,
           contractReference: contractReference.trim(),
           contractStatus,
           reviewDate,
@@ -300,6 +307,37 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
               onChange={(e) => setSlaAvailabilityPct(e.target.value)}
             />
           </div>
+        </div>
+
+        <div className="form-field">
+          <label
+            htmlFor="prov-critical-third-party"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              cursor: 'pointer',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
+              fontSize: '0.86rem',
+            }}
+          >
+            <input
+              id="prov-critical-third-party"
+              type="checkbox"
+              checked={isCriticalThirdParty}
+              onChange={(e) => setIsCriticalThirdParty(e.target.checked)}
+              style={{ width: '18px', height: '18px' }}
+            />
+            <span>
+              <strong>Proveedor TIC crítico DORA Art. 28</strong>{' '}
+              <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                (isCriticalThirdParty)
+              </span>
+            </span>
+          </label>
         </div>
 
         <div className="modal-footer">
