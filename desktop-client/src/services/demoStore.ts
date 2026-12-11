@@ -371,7 +371,7 @@ function buildInitialDemoVulns(): DemoVulnRecord[] {
       summary: {
         id: 12,
         internalCode: 'VFU-0012',
-        cveId: 'CVE-2024-21762',
+        cveId: 'CVE-2026-90012',
         title:
           'Ejecución remota de código (RCE) por escritura fuera de límites en pasarela API de pagos',
         status: 'PENDIENTE DE REMEDIACIÓN',
