@@ -1,5 +1,6 @@
 package com.vulnfollowup.mobile.data.remote
 
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -37,4 +38,30 @@ interface VulnFollowUpApi {
         @Path("id") id: Int,
         @Body request: StatusTransitionRequestDto
     ): VulnerabilityDetailDto
+
+    @GET("api/dashboard/summary")
+    suspend fun getDashboardSummary(): DashboardSummaryResponseDto {
+        throw UnsupportedOperationException("getDashboardSummary no implementado")
+    }
+
+    @GET("api/providers")
+    suspend fun getProviders(): List<IctProviderDto> {
+        return emptyList()
+    }
+
+    @GET("api/reports/export")
+    suspend fun exportReport(
+        @Query("format") format: String = "CSV",
+        @Query("severity") severity: String? = null,
+        @Query("status") status: String? = null
+    ): ResponseBody {
+        throw UnsupportedOperationException("exportReport no implementado")
+    }
+
+    @POST("api/ai/chat")
+    suspend fun chatWithAssistant(
+        @Body request: AiChatRequestDto
+    ): AiChatResponseDto {
+        throw UnsupportedOperationException("chatWithAssistant no implementado")
+    }
 }

@@ -110,3 +110,49 @@ data class ApiErrorDto(
     val code: String?,
     val message: String?
 )
+
+data class IctProviderDto(
+    val id: Int,
+    val providerCode: String,
+    val name: String,
+    val providedService: String,
+    val criticality: String,
+    val isCriticalThirdParty: Boolean = false,
+    val contractReference: String? = null,
+    val contractStatus: String? = null,
+    val reviewDate: String? = null,
+    val contactEmail: String? = null,
+    val countryCode: String? = null,
+    val slaAvailabilityPct: Double? = null,
+    val managedAssetsCount: Int = 0,
+    val activeCriticalHighVulnsCount: Int = 0,
+    val doraRiskStatus: String? = null
+)
+
+data class DashboardSummaryResponseDto(
+    val totalVulnerabilities: Long = 0,
+    val openAndPendingCount: Long = 0,
+    val criticalOpenCount: Long = 0,
+    val providersAtRiskCount: Long = 0,
+    val bySeverity: Map<String, Long> = emptyMap(),
+    val byStatus: Map<String, Long> = emptyMap(),
+    val providersAtRisk: List<IctProviderDto> = emptyList()
+)
+
+data class AiChatTurnDto(
+    val role: String,
+    val text: String
+)
+
+data class AiChatRequestDto(
+    val prompt: String,
+    val history: List<AiChatTurnDto> = emptyList()
+)
+
+data class AiChatResponseDto(
+    val reply: String,
+    val provider: String,
+    val modelId: String? = null,
+    val region: String? = null,
+    val generatedAt: String? = null
+)

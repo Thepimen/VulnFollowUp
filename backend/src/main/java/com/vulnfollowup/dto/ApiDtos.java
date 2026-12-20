@@ -292,6 +292,35 @@ public final class ApiDtos {
     ) {
     }
 
+    public record AiChatTurnDto(
+            @NotBlank String role,
+            @NotBlank @Size(max = 2000) String text
+    ) {
+    }
+
+    public record AiChatRequestDto(
+            @NotBlank @Size(min = 2, max = 2000) String prompt,
+            List<AiChatTurnDto> history
+    ) {
+    }
+
+    public record AiChatResponseDto(
+            String reply,
+            String provider,
+            String modelId,
+            String region,
+            OffsetDateTime generatedAt
+    ) {
+    }
+
+    public record AiStatusResponseDto(
+            boolean bedrockConfigured,
+            String region,
+            String modelId,
+            String authMode
+    ) {
+    }
+
     public static CvssVersion parseCvssVersion(String rawVersion) {
         if (rawVersion == null || rawVersion.isBlank()) {
             throw new IllegalArgumentException("El campo cvss_version de la evaluación CVSS es obligatorio");

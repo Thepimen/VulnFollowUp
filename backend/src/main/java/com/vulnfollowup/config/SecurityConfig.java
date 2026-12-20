@@ -87,6 +87,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/vulnerabilities/*/status").hasAnyRole("ADMIN", "ANALYST")
                         .requestMatchers(HttpMethod.PUT, "/api/vulnerabilities/*").hasAnyRole("ADMIN", "ANALYST")
                         .requestMatchers(HttpMethod.GET, "/api/reports/**").hasAnyRole("ADMIN", "ANALYST")
+                        .requestMatchers(HttpMethod.POST, "/api/ai/**").hasAnyRole("ADMIN", "ANALYST", "VIEWER")
+                        .requestMatchers(HttpMethod.GET, "/api/ai/**").hasAnyRole("ADMIN", "ANALYST", "VIEWER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/dashboard/**",
                                 "/api/assets/**",

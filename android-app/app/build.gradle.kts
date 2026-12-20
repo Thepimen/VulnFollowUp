@@ -19,14 +19,14 @@ val normalizedBaseUrl = if (rawBaseUrl.endsWith("/")) rawBaseUrl else "$rawBaseU
 
 android {
     namespace = "com.vulnfollowup.mobile"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.vulnfollowup.mobile"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.6.0-hito"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_BASE_URL", "\"$normalizedBaseUrl\"")
@@ -84,6 +84,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.biometric)
 
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.converter.gson)

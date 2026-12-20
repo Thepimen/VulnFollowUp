@@ -7,7 +7,14 @@ Offline-first native Android application built with **Kotlin 2.0**, **Jetpack Co
 ## 1. Architecture & Technical Stack
 
 - **Language & SDK**: Kotlin `2.0.21` (JVM 17), `minSdk = 26` (Android 8.0), `compileSdk = 35`, `targetSdk = 35`.
-- **UI & Accessibility (WCAG 2.1 AA)**: Jetpack Compose + Material 3 unified Obsidian/Sapphire/Ocean/Neon Jade theme, `>= 48dp` interactive touch targets, and non-color-only `SeverityBadge` / `StatusBadge` indicators with explicit TalkBack `contentDescription` semantics.
+- **UI & Accessibility (WCAG 2.1 AA)**: Faithful 9-screen Jetpack Compose port of the Figma OLED dark prototype (`01 · Acceso`, `02 · Inicio`, `03 · Informes`, `04 · AI Assistant`, `05/08/09 · Ajustes` per RBAC role, `06 · Exportar informe` PDF/CSV bottom sheet, and `07 · Mensajes`), with `>= 48dp` interactive touch targets and accessible `SeverityBadge` / `StatusBadge` TalkBack semantics.
+- **Native Biometric Authentication (`BiometricPrompt` + `AndroidKeyStore`)**:
+  - `BiometricAuthManager` (`androidx.biometric:biometric:1.1.0`) supports both Class 3 `BIOMETRIC_STRONG` (`CryptoObject` with hardware-bound AES-256-GCM key invalidated on biometric re-enrollment) and Class 2 `BIOMETRIC_WEAK` (Face Unlock) seamlessly.
+  - Encrypted session storage lives in a dedicated DataStore (`vulnfollowup_biometric_vault`) separate from the active JWT session (`vulnfollowup_secure_session`), so logging out preserves 1-tap biometric unlock on `01 · Acceso` while disabling biometrics in `Ajustes → Seguridad y biometría` wipes the vault and deletes the Keystore key.
+- **Amazon Bedrock Defensive AI Proxy (`04 · AI Assistant`)**:
+  - Connects to the Spring Boot endpoint `POST /api/ai/chat` (backed by AWS SDK for Java v2 `bedrockruntime` Converse API with live PostgreSQL CVSS + DORA context) so **no AWS credentials are ever embedded in the APK**.
+  - Falls back automatically to the local offline Room defensive assistant when the backend is unreachable.
+  - Configure `AWS_REGION`, `BEDROCK_MODEL_ID`, and either `AWS_BEARER_TOKEN_BEDROCK` or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` in root `.env`.
 - **Networking & JWT Security**:
   - `VulnFollowUpApi` (Retrofit 2 + Gson) bound 1:1 to the Spring Boot REST contracts (`/api/auth/login`, `/api/vulnerabilities`, `/api/vulnerabilities/{id}`, `/api/vulnerabilities/{id}/status`).
   - `AuthInterceptor` injects `Authorization: Bearer <token>` on authenticated endpoints and automatically clears expired sessions on `401 Unauthorized`.

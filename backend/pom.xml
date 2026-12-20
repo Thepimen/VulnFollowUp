@@ -57,6 +57,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Amazon Bedrock Runtime (Converse API — Asistente IA de mitigación defensiva) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>bedrockruntime</artifactId>
+            <version>2.29.52</version>
+        </dependency>
+
         <!-- Testing (JUnit 5, Spring Boot Test, Spring Security Test) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
