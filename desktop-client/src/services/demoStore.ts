@@ -11,6 +11,10 @@ import type {
   DashboardSummaryResponse,
   IctProviderDTO,
   IctProviderUpsertRequest,
+  MessageItemDTO,
+  MessageSendRequest,
+  MessageThreadDetailDTO,
+  MessageThreadSummaryDTO,
   PaginatedResponse,
   ProviderDoraReportDTO,
   ProviderFilterParams,
@@ -678,6 +682,65 @@ let providersState: IctProviderDTO[] = INITIAL_DEMO_PROVIDERS.map((p) => ({ ...p
 let assetsState: AssetDTO[] = INITIAL_DEMO_ASSETS.map((a) => ({ ...a }));
 let vulnsState: DemoVulnRecord[] = buildInitialDemoVulns();
 let nextIdCounter = 1000;
+
+interface DemoMessageEntry {
+  id: number;
+  vulnerabilityId: number;
+  senderId: number;
+  senderUsername: string;
+  senderFullName: string;
+  senderRole: UserRole;
+  body: string;
+  evidenceUrl: string | null;
+  createdAt: string;
+}
+
+let messagesState: DemoMessageEntry[] = [
+  {
+    id: 1,
+    vulnerabilityId: 12,
+    senderId: 2,
+    senderUsername: 'analyst_soc',
+    senderFullName: 'Carlos Ruiz (Senior SOC Analyst)',
+    senderRole: 'ANALYST',
+    body: 'Se ha notificado de urgencia al equipo técnico de HostingSur S.L. exigiendo el parcheado de la API de pagos antes de la revisión contractual de marzo.',
+    evidenceUrl: 'https://tickets.vulnfollowup.eu/dora/HS-2026-0012',
+    createdAt: '2026-02-11T10:15:00Z',
+  },
+  {
+    id: 2,
+    vulnerabilityId: 12,
+    senderId: 1,
+    senderUsername: 'admin_dora',
+    senderFullName: 'Elena Martínez (CISO / DORA Admin)',
+    senderRole: 'ADMIN',
+    body: 'Proveedor HostingSur S.L. marcado en AT_RISK bajo DORA Capítulo V por mantener VFU-0012 (CVSS 9.8 CRITICAL) en PENDIENTE DE REMEDIACIÓN.',
+    evidenceUrl: 'https://audits.vulnfollowup.eu/dora/report-prov-005',
+    createdAt: '2026-02-11T11:40:00Z',
+  },
+  {
+    id: 3,
+    vulnerabilityId: 2,
+    senderId: 2,
+    senderUsername: 'analyst_soc',
+    senderFullName: 'Carlos Ruiz (Senior SOC Analyst)',
+    senderRole: 'ANALYST',
+    body: 'Firma de prevención activada en FW-BORDER-A; pendiente ventana de reinicio para la actualización completa del firmware.',
+    evidenceUrl: null,
+    createdAt: '2026-01-16T12:20:00Z',
+  },
+  {
+    id: 4,
+    vulnerabilityId: 4,
+    senderId: 2,
+    senderUsername: 'analyst_soc',
+    senderFullName: 'Carlos Ruiz (Senior SOC Analyst)',
+    senderRole: 'ANALYST',
+    body: 'Parche de límite de streams HTTP/2 verificado mediante pruebas de carga controladas.',
+    evidenceUrl: 'https://ci.vulnfollowup.eu/reports/vfu-0004-verify',
+    createdAt: '2026-02-03T15:05:00Z',
+  },
+];
 
 function recomputeDerivedMetrics(): void {
   const activeStatuses = new Set<VulnerabilityStatus>(['ABIERTA', 'PENDIENTE DE REMEDIACIÓN']);
@@ -1515,6 +1578,139 @@ export const demoStore = {
       ].join(',')
     );
     return header + lines.join('\n');
+  },
+
+  getMessageThreads(search?: string): MessageThreadSummaryDTO[] {
+    const term = search?.trim().toLowerCase() ?? '';
+    const grouped = new Map<number, DemoMessageEntry[]>();
+    for (const msg of messagesState) {
+      const list = grouped.get(msg.vulnerabilityId) ?? [];
+      list.push(msg);
+      grouped.set(msg.vulnerabilityId, list);
+    }
+
+    const threads: MessageThreadSummaryDTO[] = [];
+    grouped.forEach((msgs, vulnId) => {
+      const vuln = vulnsState.find((v) => v.id === vulnId);
+      if (!vuln) return;
+      const sorted = [...msgs].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const last = sorted[sorted.length - 1];
+      const preview =
+        last.body.length > 140 ? `${last.body.slice(0, 137)}...` : last.body;
+
+      const summary: MessageThreadSummaryDTO = {
+        vulnerabilityId: vuln.id,
+        internalCode: vuln.internalCode,
+        cveId: vuln.cveId,
+        vulnerabilityTitle: vuln.title,
+        severity: vuln.severity,
+        cvssScore: vuln.cvssScore,
+        status: vuln.status,
+        messageCount: sorted.length,
+        lastMessagePreview: preview,
+        lastSenderUsername: last.senderUsername,
+        lastMessageAt: last.createdAt,
+      };
+
+      if (
+        !term ||
+        summary.internalCode.toLowerCase().includes(term) ||
+        (summary.cveId ?? '').toLowerCase().includes(term) ||
+        summary.vulnerabilityTitle.toLowerCase().includes(term) ||
+        (summary.lastMessagePreview ?? '').toLowerCase().includes(term)
+      ) {
+        threads.push(summary);
+      }
+    });
+
+    return threads.sort((a, b) =>
+      (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? '')
+    );
+  },
+
+  getMessageThreadDetail(vulnerabilityId: number): MessageThreadDetailDTO {
+    const vuln = vulnsState.find((v) => v.id === vulnerabilityId);
+    if (!vuln) {
+      throw new Error(`No se encontró la vulnerabilidad con id: ${vulnerabilityId}`);
+    }
+    const msgs = messagesState
+      .filter((m) => m.vulnerabilityId === vulnerabilityId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map<MessageItemDTO>((m) => ({
+        id: m.id,
+        vulnerabilityId: m.vulnerabilityId,
+        internalCode: vuln.internalCode,
+        cveId: vuln.cveId,
+        senderId: m.senderId,
+        senderUsername: m.senderUsername,
+        senderFullName: m.senderFullName,
+        senderRole: m.senderRole,
+        body: m.body,
+        evidenceUrl: m.evidenceUrl,
+        createdAt: m.createdAt,
+      }));
+
+    const last = msgs[msgs.length - 1];
+    return {
+      thread: {
+        vulnerabilityId: vuln.id,
+        internalCode: vuln.internalCode,
+        cveId: vuln.cveId,
+        vulnerabilityTitle: vuln.title,
+        severity: vuln.severity,
+        cvssScore: vuln.cvssScore,
+        status: vuln.status,
+        messageCount: msgs.length,
+        lastMessagePreview: last
+          ? last.body.length > 140
+            ? `${last.body.slice(0, 137)}...`
+            : last.body
+          : null,
+        lastSenderUsername: last?.senderUsername ?? null,
+        lastMessageAt: last?.createdAt ?? null,
+      },
+      messages: msgs,
+    };
+  },
+
+  sendThreadMessage(
+    vulnerabilityId: number,
+    payload: MessageSendRequest,
+    actingUser: UserSummaryDTO
+  ): MessageItemDTO {
+    const vuln = vulnsState.find((v) => v.id === vulnerabilityId);
+    if (!vuln) {
+      throw new Error(`No se encontró la vulnerabilidad con id: ${vulnerabilityId}`);
+    }
+    const trimmed = payload.body.trim();
+    if (!trimmed) {
+      throw new Error('El contenido del mensaje es obligatorio.');
+    }
+    const entry: DemoMessageEntry = {
+      id: nextIdCounter++,
+      vulnerabilityId,
+      senderId: actingUser.id,
+      senderUsername: actingUser.username,
+      senderFullName: actingUser.fullName,
+      senderRole: actingUser.role,
+      body: trimmed,
+      evidenceUrl: payload.evidenceUrl?.trim() || null,
+      createdAt: new Date().toISOString(),
+    };
+    messagesState = [...messagesState, entry];
+    return {
+      id: entry.id,
+      vulnerabilityId: entry.vulnerabilityId,
+      internalCode: vuln.internalCode,
+      cveId: vuln.cveId,
+      senderId: entry.senderId,
+      senderUsername: entry.senderUsername,
+      senderFullName: entry.senderFullName,
+      senderRole: entry.senderRole,
+      body: entry.body,
+      evidenceUrl: entry.evidenceUrl,
+      createdAt: entry.createdAt,
+    };
   },
 };
 

@@ -3,45 +3,65 @@ import React from 'react';
 interface BrandLogoProps {
   size?: number;
   variant?: 'default' | 'brutalist';
+  showWordmark?: boolean;
 }
 
 /**
- * Bespoke geometric prism-chevron monogram for VulnFollowUp.
- * Replaces cliché security shield icons with an original architectural mark
- * uniting the three brand colors: Sapphire (#0042AC), Ocean (#00D3FB) & Neon Jade (#83FD80).
+ * Official VulnFollowUp Figma brand mark: white circle with dark V-check
+ * paired optionally with the "ulnFollowUp" wordmark.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
-  size = 32,
-  variant = 'default',
+  size = 24,
+  showWordmark = false,
 }) => {
-  const rx = variant === 'brutalist' ? 0 : 8;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 36 36"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      style={{ flexShrink: 0, display: 'block' }}
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: showWordmark ? '7px' : 0,
+        lineHeight: 1,
+        flexShrink: 0,
+      }}
+      aria-label="VulnFollowUp"
     >
-      <rect width="36" height="36" rx={rx} fill="#0B1224" />
-      <rect
-        x="0.75"
-        y="0.75"
-        width="34.5"
-        height="34.5"
-        rx={Math.max(0, rx - 0.75)}
-        stroke="#0042AC"
-        strokeWidth="1.5"
-      />
-      {/* Left descending precision vector (Sapphire -> Ocean) */}
-      <path d="M8 9.5H13.4L17.9 22.8L15.1 26.5H12.9L8 9.5Z" fill="#0042AC" />
-      {/* Right interlocking precision arm (Ocean Blue) */}
-      <path d="M18.6 19.6L22.3 9.5H27.8L20.5 26.5H15.8L18.6 19.6Z" fill="#00D3FB" />
-      {/* Signature Neon Jade telemetry bar & node */}
-      <rect x="20.5" y="15.8" width="7.2" height="3.2" fill="#83FD80" />
-      <rect x="24.5" y="23.2" width="3.3" height="3.3" fill="#83FD80" />
-    </svg>
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        style={{ flexShrink: 0, display: 'block' }}
+      >
+        <circle
+          cx="18"
+          cy="18"
+          r="17"
+          fill="var(--accent-primary)"
+        />
+        <path
+          d="M9.6 16.4L15.8 25.0L26.2 10.6"
+          stroke="var(--accent-primary-ink)"
+          strokeWidth="3.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {showWordmark && (
+        <span
+          style={{
+            fontFamily: 'var(--font-sans)',
+            fontSize: `${Math.max(14, Math.round(size * 0.68))}px`,
+            letterSpacing: '-0.03em',
+            color: 'var(--ink-primary)',
+          }}
+        >
+          <strong style={{ fontWeight: 700 }}>uln</strong>
+          <span style={{ fontWeight: 400 }}>Follow</span>
+          <strong style={{ fontWeight: 700 }}>Up</strong>
+        </span>
+      )}
+    </span>
   );
 };

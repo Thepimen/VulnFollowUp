@@ -325,3 +325,77 @@ export interface ApiErrorResponse {
   path: string;
   details?: FieldIssueDTO[];
 }
+
+export type GlobalEnvironmentFilter = 'ALL' | 'PRODUCTION' | 'STAGING' | 'DEVELOPMENT';
+
+export interface AiChatTurnDTO {
+  role: 'user' | 'assistant' | string;
+  text: string;
+}
+
+export interface AiChatRequest {
+  prompt: string;
+  history?: AiChatTurnDTO[];
+}
+
+export interface AiChatResponse {
+  reply: string;
+  provider: 'AMAZON_BEDROCK' | 'LOCAL_DORA_FALLBACK' | 'DEFENSIVE_GUARDRAIL' | string;
+  modelId: string;
+  region: string;
+  generatedAt: string;
+}
+
+export interface AiStatusResponse {
+  bedrockConfigured: boolean;
+  region: string;
+  modelId: string;
+  authMode: string;
+}
+
+export interface MessageItemDTO {
+  id: number;
+  vulnerabilityId: number;
+  internalCode: string;
+  cveId: string | null;
+  senderId: number;
+  senderUsername: string;
+  senderFullName: string;
+  senderRole: UserRole;
+  body: string;
+  evidenceUrl: string | null;
+  createdAt: string;
+}
+
+export interface MessageThreadSummaryDTO {
+  vulnerabilityId: number;
+  internalCode: string;
+  cveId: string | null;
+  vulnerabilityTitle: string;
+  severity: CvssSeverity;
+  cvssScore: number;
+  status: VulnerabilityStatus;
+  messageCount: number;
+  lastMessagePreview: string | null;
+  lastSenderUsername: string | null;
+  lastMessageAt: string | null;
+}
+
+export interface MessageThreadDetailDTO {
+  thread: MessageThreadSummaryDTO;
+  messages: MessageItemDTO[];
+}
+
+export interface MessageSendRequest {
+  body: string;
+  evidenceUrl?: string | null;
+}
+
+export interface WsMessageFrameDTO {
+  type: 'CONNECTED' | 'PONG' | 'MESSAGE_CREATED' | 'ERROR' | string;
+  vulnerabilityId?: number | null;
+  message?: MessageItemDTO | null;
+  thread?: MessageThreadSummaryDTO | null;
+  error?: string;
+  timestamp: string;
+}

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/apiClient';
 import { demoStore } from '../services/demoStore';
 import type { IctProviderDTO, VulnerabilitySummaryDTO } from '../types/api';
+import { SearchIcon } from './icons/SvgIcons';
 
 interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -62,67 +63,107 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
   const entries = useMemo<PaletteEntry[]>(() => {
     const canWrite = activeRole === 'ADMIN' || activeRole === 'ANALYST';
+    const isAdmin = activeRole === 'ADMIN';
 
     const quickActions: PaletteEntry[] = [
       {
         id: 'act-dashboard',
-        title: 'Ir al Panel Ejecutivo DORA',
-        subtitle: 'KPIs, gráfico de distribución CVSS y agenda SLA',
+        title: 'Dashboard',
+        subtitle: 'KPIs operativos, distribución CVSS y cumplimiento DORA',
         kind: 'Vista',
         action: () => navigate('/dashboard'),
       },
       {
-        id: 'act-vulns',
-        title: 'Abrir Registro de Vulnerabilidades',
-        subtitle: 'Listado paginado CVSS v3.1 y v4.0 con filtros',
+        id: 'act-ai',
+        title: 'AI Assistant',
+        subtitle: 'Asistente defensivo de mitigación y resumen ejecutivo',
         kind: 'Vista',
+        action: () => navigate('/ai-assistant'),
+      },
+      {
+        id: 'act-vulns',
+        title: 'Vulnerabilidades',
+        subtitle: 'Tabla paginada CVSS v3.1 y v4.0 con filtros',
+        kind: 'Triaje',
         action: () => navigate('/vulnerabilities'),
       },
       ...(canWrite
         ? [
             {
               id: 'act-new-cve',
-              title: 'Registrar nueva vulnerabilidad CVSS',
-              subtitle: 'Abrir formulario con validación en vivo y activos N:M',
+              title: 'Nueva vulnerabilidad',
+              subtitle: 'Registrar hallazgo con validación CVSS en vivo',
               kind: 'Acción',
               action: () => navigate('/vulnerabilities?action=new'),
             },
             {
-              id: 'act-import-acid',
-              title: 'Probar Importación JSON / Rollback ACID',
-              subtitle: 'Validar lote oficial de 4 registros con transacción atómica',
-              kind: 'Acción',
-              action: () => navigate('/vulnerabilities?action=import'),
+              id: 'act-ops',
+              title: 'Ops & Procesos',
+              subtitle: 'Importación JSON ACID, exportación ProcessBuilder y validador CVSS',
+              kind: 'Operaciones',
+              action: () => navigate('/ops'),
             },
           ]
         : []),
       {
         id: 'act-providers',
-        title: 'Auditar Proveedores TIC (Módulo SGE · DORA)',
-        subtitle: 'Semáforo de riesgo y reporte contractual HostingSur S.L.',
-        kind: 'Vista',
+        title: 'Proveedores DORA',
+        subtitle: 'Riesgo contractual Cap. V y estado AT_RISK',
+        kind: 'Triaje',
         action: () => navigate('/providers'),
       },
       {
+        id: 'act-messages',
+        title: 'Mensajes',
+        subtitle: 'Canal en tiempo real (WebSocket TCP) vinculado a VFU/CVE',
+        kind: 'Triaje',
+        action: () => navigate('/messages'),
+      },
+      {
         id: 'act-assets',
-        title: 'Consultar Inventario de Activos Tecnológicos',
-        subtitle: 'Activos vinculados 1:N con proveedores TIC',
-        kind: 'Vista',
+        title: 'Activos',
+        subtitle: 'Inventario tecnológico vinculado a proveedores TIC',
+        kind: 'Explorar',
         action: () => navigate('/assets'),
       },
       {
-        id: 'act-theme',
-        title: 'Cambiar tema visual (Oscuro / Claro)',
-        subtitle: 'Alternar entre modo Obsidiana y modo Claro WCAG 2.1 AA',
-        kind: 'Preferencia',
-        action: () => onToggleTheme(),
+        id: 'act-impact',
+        title: 'Mapa de Impacto',
+        subtitle: 'Relación Proveedor TIC -> Activos -> Vulnerabilidades',
+        kind: 'Explorar',
+        action: () => navigate('/impact-map'),
+      },
+      ...(isAdmin
+        ? [
+            {
+              id: 'act-audit',
+              title: 'Auditoría',
+              subtitle: 'Registro cronológico inmutable de audit_logs',
+              kind: 'Admin',
+              action: () => navigate('/audit'),
+            },
+            {
+              id: 'act-users',
+              title: 'Usuarios y Roles',
+              subtitle: 'Gestión de cuentas RBAC y estado de activación',
+              kind: 'Admin',
+              action: () => navigate('/users'),
+            },
+          ]
+        : []),
+      {
+        id: 'act-settings',
+        title: 'Ajustes',
+        subtitle: 'Perfil RBAC, tema visual y sesión JWT',
+        kind: 'Config',
+        action: () => navigate('/settings'),
       },
       {
-        id: 'act-landing',
-        title: 'Volver a la Landing 3D de presentación',
-        subtitle: 'Malla geodésica 3D, Prisma CVSS y Bóveda Isométrica',
-        kind: 'Presentación',
-        action: () => navigate('/'),
+        id: 'act-theme',
+        title: 'Alternar tema (Oscuro / Claro)',
+        subtitle: 'Cambiar paleta OLED / Claro con contraste WCAG 2.1 AA',
+        kind: 'Preferencia',
+        action: () => onToggleTheme(),
       },
     ];
 
@@ -131,7 +172,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       title: `${v.internalCode} · ${v.title}`,
       subtitle: `${v.cveId ?? 'Sin CVE'} · CVSS ${v.cvssScore.toFixed(1)} (${v.severity}) · ${v.status}`,
       kind: 'CVE',
-      action: () => navigate(`/vulnerabilities?search=${encodeURIComponent(v.internalCode)}`),
+      action: () =>
+        navigate(`/vulnerabilities?search=${encodeURIComponent(v.internalCode)}`),
     }));
 
     const providerEntries: PaletteEntry[] = providers.map((p) => ({
@@ -144,7 +186,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
     const all = [...quickActions, ...vulnEntries, ...providerEntries];
     const q = query.trim().toLowerCase();
-    if (!q) return all.slice(0, 9);
+    if (!q) return all.slice(0, 10);
 
     return all
       .filter(
@@ -153,7 +195,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           item.subtitle.toLowerCase().includes(q) ||
           item.kind.toLowerCase().includes(q)
       )
-      .slice(0, 12);
+      .slice(0, 14);
   }, [query, vulns, providers, activeRole, navigate, onToggleTheme]);
 
   useEffect(() => {
@@ -180,27 +222,17 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         className="cmd-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Buscador global y paleta de comandos"
+        aria-label="Búsqueda rápida y paleta de comandos"
       >
         <div className="cmd-input-row">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            aria-hidden="true"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
+          <span style={{ color: 'var(--ink-muted)', display: 'inline-flex' }}>
+            <SearchIcon size={16} />
+          </span>
           <input
             ref={inputRef}
             type="search"
             className="cmd-input"
-            placeholder="Buscar VFU-0012, HostingSur, CVE o acción rápida..."
+            placeholder="Ir a vista, VFU-0012, CVE o HostingSur..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -224,10 +256,21 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           </button>
         </div>
 
-        <div className="cmd-results" role="listbox" aria-label="Resultados de búsqueda">
+        <div
+          className="cmd-results"
+          role="listbox"
+          aria-label="Resultados de búsqueda"
+        >
           {entries.length === 0 ? (
-            <div style={{ padding: '18px', textAlign: 'center', color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
-              No se encontraron coincidencias para «{query}».
+            <div
+              style={{
+                padding: '16px',
+                textAlign: 'center',
+                color: 'var(--ink-muted)',
+                fontSize: '0.82rem',
+              }}
+            >
+              No hay coincidencias para «{query}».
             </div>
           ) : (
             entries.map((entry, idx) => (
@@ -236,13 +279,33 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 type="button"
                 role="option"
                 aria-selected={idx === activeIdx}
-                className={`cmd-item ${idx === activeIdx ? 'cmd-item-active' : ''}`}
+                className={`cmd-item ${
+                  idx === activeIdx ? 'cmd-item-active' : ''
+                }`}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => executeEntry(entry)}
               >
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{entry.title}</div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                  <div
+                    style={{
+                      fontWeight: 500,
+                      fontSize: '0.84rem',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {entry.title}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '0.73rem',
+                      color: 'var(--ink-muted)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {entry.subtitle}
                   </div>
                 </div>

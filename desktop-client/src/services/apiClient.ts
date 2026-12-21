@@ -1,4 +1,7 @@
 import type {
+  AiChatRequest,
+  AiChatResponse,
+  AiStatusResponse,
   ApiErrorResponse,
   AssetCreateRequest,
   AssetDTO,
@@ -13,6 +16,10 @@ import type {
   IctProviderUpsertRequest,
   LoginRequest,
   LoginResponse,
+  MessageItemDTO,
+  MessageSendRequest,
+  MessageThreadDetailDTO,
+  MessageThreadSummaryDTO,
   PaginatedResponse,
   ProviderDoraReportDTO,
   ProviderFilterParams,
@@ -27,6 +34,14 @@ import type {
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'https://localhost:8443';
+
+export function getWsBaseUrl(): string {
+  const normalized = API_BASE_URL.replace(/\/+$/, '');
+  if (normalized.startsWith('https://')) {
+    return `${normalized.replace(/^https:\/\//, 'wss://')}/ws/messages`;
+  }
+  return `${normalized.replace(/^http:\/\//, 'ws://')}/ws/messages`;
+}
 
 const TOKEN_STORAGE_KEY = 'vulnfollowup_jwt_token';
 const USER_STORAGE_KEY = 'vulnfollowup_auth_user';
@@ -362,4 +377,37 @@ export const apiService = {
     const accept = params.format === 'HTML' ? 'text/html' : 'text/csv';
     return requestText(`/api/reports/export${buildQuery(params)}`, accept);
   },
+
+  getAiStatus: (): Promise<AiStatusResponse> =>
+    requestJson<AiStatusResponse>('/api/ai/status'),
+
+  sendAiChat: (payload: AiChatRequest): Promise<AiChatResponse> =>
+    requestJson<AiChatResponse>('/api/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getMessageThreads: (search?: string): Promise<MessageThreadSummaryDTO[]> =>
+    requestJson<MessageThreadSummaryDTO[]>(
+      `/api/messages/threads${buildQuery({ search })}`
+    ),
+
+  getMessageThreadDetail: (
+    vulnerabilityId: number
+  ): Promise<MessageThreadDetailDTO> =>
+    requestJson<MessageThreadDetailDTO>(
+      `/api/messages/threads/${vulnerabilityId}`
+    ),
+
+  sendThreadMessage: (
+    vulnerabilityId: number,
+    payload: MessageSendRequest
+  ): Promise<MessageItemDTO> =>
+    requestJson<MessageItemDTO>(
+      `/api/messages/threads/${vulnerabilityId}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
 };

@@ -1,158 +1,181 @@
 /* ==========================================================================
-   VulnFollowUp — Unified Obsidian + Sapphire / Ocean / Neon Jade Token System
-   Bridges the 3D Brutalist Landing (/) and the Precision Console (/dashboard)
-   into ONE unmistakable visual identity while maintaining >= 4.5:1 WCAG 2.1 AA.
+   VulnFollowUp — Flat SOC Design Token System (SentinelOne density + Figma brand)
+   WCAG 2.1 AA compliant (>= 4.5:1) in both Dark (OLED default) and Light modes.
    ========================================================================== */
 
 :root,
 [data-theme='dark'] {
-  /* 60% Calm Midnight Obsidian Substrate (Reference Image 2) */
-  --bg-ground: #0a0e1a;
-  --bg-surface: #111727;
-  --bg-elevated: #171f34;
-  --bg-interactive: #1e2944;
-  --border-subtle: rgba(148, 163, 184, 0.13);
-  --border-strong: rgba(148, 163, 184, 0.28);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  /* Core Flat Surfaces */
+  --bg-ground: #0b0f14;
+  --bg-surface: #121820;
+  --bg-elevated: #171f2a;
+  --bg-interactive: #1d2735;
+  --border-subtle: #222c3a;
+  --border-strong: #2f3d50;
+  --surface-highlight: none;
 
-  /* Typography Ink */
-  --ink-primary: #f4f7ff;   /* 17.8:1 on #0A0E1A */
-  --ink-secondary: #c7d3e8; /* 12.1:1 */
-  --ink-muted: #8c9cb8;     /* 6.4:1 (>= 4.5:1 AA) */
+  /* Neutral Ink Hierarchy */
+  --ink-primary: #f1f5f9;   /* ~16.8:1 on #0B0F14 */
+  --ink-secondary: #cbd5e1; /* ~11.8:1 on #121820 */
+  --ink-muted: #8b9bb0;     /* ~6.1:1 on #121820 (>= 4.5:1 AA) */
 
-  /* 30/10 Signature Brand Triad (Reference Image 1) */
-  --brand-sapphire: #0042ac;
-  --brand-sapphire-mid: #1a5cff;
-  --brand-sapphire-hover: #2968ff;
-  --brand-sapphire-soft: rgba(0, 66, 172, 0.26);
-  --brand-sapphire-ink: #f4f7ff;
+  /* Primary High-Contrast Action (Coherent with Figma Login) */
+  --accent-primary: #f8fafc;
+  --accent-primary-hover: #e2e8f0;
+  --accent-primary-ink: #0b0f14;
 
-  --brand-ocean: #00d3fb;
-  --brand-ocean-soft: rgba(0, 211, 251, 0.12);
-  --brand-ocean-ink: #070b12;
+  /* Sober Navigation & Active Tab Accent (SentinelOne desaturated violet) */
+  --nav-accent: #8b6ce8;
+  --nav-accent-soft: rgba(139, 108, 232, 0.12);
+  --nav-accent-border: rgba(139, 108, 232, 0.35);
+  --accent-focus: #8b6ce8;
 
-  --brand-jade: #83fd80;
-  --brand-jade-hover: #9dff9a;
-  --brand-jade-soft: rgba(131, 253, 128, 0.12);
-  --brand-jade-ink: #07110a; /* 14.3:1 AAA contrast on #83FD80 */
+  /* Cold Semantic Severity Palette (Faithful to VulnFollowUp Figma) */
+  --sev-critical-bg: #2a151d;
+  --sev-critical-border: #e83864;
+  --sev-critical-ink: #fecdd3;
 
-  /* Primary Kinetic Action (Unifies Landing Neon Jade CTA across the whole app!) */
-  --accent-primary: #83fd80;
-  --accent-primary-hover: #00d3fb;
-  --accent-primary-ink: #07110a;
-  --accent-focus: #00d3fb;
+  --sev-high-bg: #2b1d1a;
+  --sev-high-border: #e0806c;
+  --sev-high-ink: #ffe0d6;
 
-  /* Semantic CVSS Severity Tokens (Contrast >= 5.5:1) */
-  --sev-critical-bg: rgba(244, 63, 94, 0.13);
-  --sev-critical-border: #fb7185;
-  --sev-critical-ink: #ffe4e6;
+  --sev-medium-bg: #272719;
+  --sev-medium-border: #d0d078;
+  --sev-medium-ink: #fef3b0;
 
-  --sev-high-bg: rgba(251, 146, 60, 0.13);
-  --sev-high-border: #fb923c;
-  --sev-high-ink: #ffedd5;
+  --sev-low-bg: #132925;
+  --sev-low-border: #34c8a8;
+  --sev-low-ink: #ccfbf1;
 
-  --sev-medium-bg: rgba(0, 211, 251, 0.12);
-  --sev-medium-border: #00d3fb;
-  --sev-medium-ink: #cffafe;
+  --sev-none-bg: #1a212b;
+  --sev-none-border: #64748b;
+  --sev-none-ink: #cbd5e1;
 
-  --sev-low-bg: rgba(131, 253, 128, 0.12);
-  --sev-low-border: #83fd80;
-  --sev-low-ink: #dcfce7;
+  /* Official 4-State Lifecycle Tokens */
+  --status-open-bg: #2a151d;
+  --status-open-border: #e83864;
+  --status-open-ink: #fecdd3;
 
-  --sev-none-bg: rgba(148, 163, 184, 0.13);
-  --sev-none-border: #94a3b8;
-  --sev-none-ink: #e2e8f0;
+  --status-pending-bg: #272719;
+  --status-pending-border: #d0d078;
+  --status-pending-ink: #fef3b0;
 
-  /* Lifecycle Status Tokens */
-  --status-open-bg: rgba(244, 63, 94, 0.13);
-  --status-open-ink: #ffe4e6;
-  --status-pending-bg: rgba(250, 204, 21, 0.12);
-  --status-pending-ink: #fef9c3;
-  --status-resolved-bg: rgba(0, 211, 251, 0.12);
-  --status-resolved-ink: #cffafe;
-  --status-closed-bg: rgba(131, 253, 128, 0.12);
-  --status-closed-ink: #dcfce7;
+  --status-resolved-bg: #132925;
+  --status-resolved-border: #34c8a8;
+  --status-resolved-ink: #ccfbf1;
 
-  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(4, 8, 20, 0.28);
-  --drawer-shadow: -16px 0 48px rgba(4, 8, 20, 0.56);
-  --backdrop-overlay: rgba(5, 8, 16, 0.76);
+  --status-closed-bg: #1a212b;
+  --status-closed-border: #475569;
+  --status-closed-ink: #cbd5e1;
+
+  /* Legacy aliases mapped to neutral/brand tokens so existing views stay sober */
+  --brand-sapphire: #171f2a;
+  --brand-sapphire-mid: #8b6ce8;
+  --brand-sapphire-hover: #222c3a;
+  --brand-sapphire-soft: rgba(139, 108, 232, 0.12);
+  --brand-sapphire-ink: #f1f5f9;
+  --brand-ocean: #8b6ce8;
+  --brand-ocean-soft: rgba(139, 108, 232, 0.12);
+  --brand-ocean-ink: #f8fafc;
+  --brand-jade: #34c8a8;
+  --brand-jade-hover: #2cb194;
+  --brand-jade-soft: #132925;
+  --brand-jade-ink: #0b0f14;
+
+  /* Flat Hairline Elevation (No neon/heavy drop shadows in workspace) */
+  --card-shadow: none;
+  --drawer-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+  --backdrop-overlay: rgba(5, 8, 12, 0.72);
+  --login-card-bg: rgba(18, 24, 32, 0.84);
+  --login-card-border: rgba(255, 255, 255, 0.09);
 }
 
 [data-theme='light'] {
-  /* Crisp High-Contrast Light Mode (Calibrated Brand Triad) */
-  --bg-ground: #f2f5fa;
+  --bg-ground: #f3f6fa;
   --bg-surface: #ffffff;
-  --bg-elevated: #f6f8fc;
-  --bg-interactive: #eaeff8;
-  --border-subtle: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.22);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --bg-elevated: #f8fafc;
+  --bg-interactive: #edf2f7;
+  --border-subtle: #dce3ec;
+  --border-strong: #c2cedd;
+  --surface-highlight: none;
 
-  --ink-primary: #0b1120;   /* 18.2:1 on white */
-  --ink-secondary: #2e3b52; /* 11.2:1 */
-  --ink-muted: #52627a;     /* 6.1:1 (>= 4.5:1 AA) */
+  --ink-primary: #0f172a;   /* ~17.5:1 on white */
+  --ink-secondary: #334155; /* ~10.3:1 on white */
+  --ink-muted: #55657a;     /* ~5.8:1 on white (>= 4.5:1 AA) */
 
-  --brand-sapphire: #0042ac;
-  --brand-sapphire-mid: #1652cc;
-  --brand-sapphire-hover: #00358c;
-  --brand-sapphire-soft: rgba(0, 66, 172, 0.09);
-  --brand-sapphire-ink: #ffffff;
-
-  --brand-ocean: #0077a8;
-  --brand-ocean-soft: rgba(0, 119, 168, 0.1);
-  --brand-ocean-ink: #ffffff;
-
-  --brand-jade: #12803a;
-  --brand-jade-hover: #0e6b30;
-  --brand-jade-soft: rgba(18, 128, 58, 0.1);
-  --brand-jade-ink: #ffffff;
-
-  /* In light mode, Sapphire primary + Jade signal chips maintain >= 7.5:1 AAA */
-  --accent-primary: #0042ac;
-  --accent-primary-hover: #00358c;
+  --accent-primary: #0f172a;
+  --accent-primary-hover: #1e293b;
   --accent-primary-ink: #ffffff;
-  --accent-focus: #0042ac;
 
-  --sev-critical-bg: #fff1f2;
-  --sev-critical-border: #e11d48;
+  --nav-accent: #6d4cd4;
+  --nav-accent-soft: rgba(109, 76, 212, 0.10);
+  --nav-accent-border: rgba(109, 76, 212, 0.32);
+  --accent-focus: #6d4cd4;
+
+  --sev-critical-bg: #ffe4e9;
+  --sev-critical-border: #be123c;
   --sev-critical-ink: #881337;
 
-  --sev-high-bg: #fff7ed;
-  --sev-high-border: #ea580c;
+  --sev-high-bg: #ffede8;
+  --sev-high-border: #c2410c;
   --sev-high-ink: #7c2d12;
 
-  --sev-medium-bg: #e0f2fe;
-  --sev-medium-border: #0284c7;
-  --sev-medium-ink: #075985;
+  --sev-medium-bg: #fef9c3;
+  --sev-medium-border: #a16207;
+  --sev-medium-ink: #713f12;
 
-  --sev-low-bg: #ecfdf5;
-  --sev-low-border: #12803a;
-  --sev-low-ink: #064e3b;
+  --sev-low-bg: #e6faf5;
+  --sev-low-border: #0f766e;
+  --sev-low-ink: #115e59;
 
   --sev-none-bg: #f1f5f9;
   --sev-none-border: #64748b;
-  --sev-none-ink: #1e293b;
+  --sev-none-ink: #334155;
 
-  --status-open-bg: #fff1f2;
+  --status-open-bg: #ffe4e9;
+  --status-open-border: #be123c;
   --status-open-ink: #881337;
-  --status-pending-bg: #fefce8;
-  --status-pending-ink: #713f12;
-  --status-resolved-bg: #e0f2fe;
-  --status-resolved-ink: #075985;
-  --status-closed-bg: #ecfdf5;
-  --status-closed-ink: #064e3b;
 
-  --card-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
-  --drawer-shadow: -12px 0 36px rgba(15, 23, 42, 0.14);
-  --backdrop-overlay: rgba(15, 23, 42, 0.45);
+  --status-pending-bg: #fef9c3;
+  --status-pending-border: #a16207;
+  --status-pending-ink: #713f12;
+
+  --status-resolved-bg: #e6faf5;
+  --status-resolved-border: #0f766e;
+  --status-resolved-ink: #115e59;
+
+  --status-closed-bg: #f1f5f9;
+  --status-closed-border: #64748b;
+  --status-closed-ink: #334155;
+
+  --brand-sapphire: #edf2f7;
+  --brand-sapphire-mid: #6d4cd4;
+  --brand-sapphire-hover: #e2e8f0;
+  --brand-sapphire-soft: rgba(109, 76, 212, 0.10);
+  --brand-sapphire-ink: #0f172a;
+  --brand-ocean: #6d4cd4;
+  --brand-ocean-soft: rgba(109, 76, 212, 0.10);
+  --brand-ocean-ink: #ffffff;
+  --brand-jade: #0f766e;
+  --brand-jade-hover: #115e59;
+  --brand-jade-soft: #e6faf5;
+  --brand-jade-ink: #ffffff;
+
+  --card-shadow: none;
+  --drawer-shadow: -8px 0 24px rgba(15, 23, 42, 0.12);
+  --backdrop-overlay: rgba(15, 23, 42, 0.42);
+  --login-card-bg: rgba(255, 255, 255, 0.88);
+  --login-card-border: rgba(15, 23, 42, 0.10);
 }
 
 :root {
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace;
-  --radius-card: 14px;
-  --radius-control: 10px;
-  --radius-sm: 8px;
+  --radius-card: 6px;
+  --radius-control: 5px;
+  --radius-sm: 4px;
   --radius-pill: 9999px;
-  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-subtle: cubic-bezier(0.2, 0, 0, 1);
+  --sidebar-width: 232px;
+  --topbar-height: 48px;
 }
