@@ -36,6 +36,19 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- Spring WebSocket (Mensajería en tiempo real sobre TCP / RFC 6455) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+
+        <!-- Amazon Bedrock Runtime (Converse API — Asistente IA defensivo) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>bedrockruntime</artifactId>
+            <version>2.29.52</version>
+        </dependency>
+
         <!-- Bean Validation (Jakarta Validation) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

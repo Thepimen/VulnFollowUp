@@ -87,6 +87,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/providers").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/providers/**").hasRole("ADMIN")
@@ -99,6 +100,8 @@ public class SecurityConfig {
                         ).hasAnyRole("ADMIN", "ANALYST")
                         .requestMatchers(HttpMethod.PATCH, "/api/vulnerabilities/*/status").hasAnyRole("ADMIN", "ANALYST")
                         .requestMatchers(HttpMethod.GET, "/api/reports/**").hasAnyRole("ADMIN", "ANALYST")
+                        .requestMatchers(HttpMethod.POST, "/api/ai/**", "/api/messages/**").hasAnyRole("ADMIN", "ANALYST", "VIEWER")
+                        .requestMatchers(HttpMethod.GET, "/api/ai/**", "/api/messages/**").hasAnyRole("ADMIN", "ANALYST", "VIEWER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/dashboard/**",
                                 "/api/assets/**",

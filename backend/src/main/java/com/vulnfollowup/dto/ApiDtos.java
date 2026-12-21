@@ -305,6 +305,86 @@ public final class ApiDtos {
     ) {
     }
 
+    public record AiChatTurnDto(
+            @NotBlank String role,
+            @NotBlank @Size(max = 2000) String text
+    ) {
+    }
+
+    public record AiChatRequestDto(
+            @NotBlank @Size(min = 2, max = 2000) String prompt,
+            List<AiChatTurnDto> history
+    ) {
+    }
+
+    public record AiChatResponseDto(
+            String reply,
+            String provider,
+            String modelId,
+            String region,
+            OffsetDateTime generatedAt
+    ) {
+    }
+
+    public record AiStatusResponseDto(
+            boolean bedrockConfigured,
+            String region,
+            String modelId,
+            String authMode
+    ) {
+    }
+
+    public record MessageItemDto(
+            Integer id,
+            Integer vulnerabilityId,
+            String internalCode,
+            String cveId,
+            Integer senderId,
+            String senderUsername,
+            String senderFullName,
+            UserRole senderRole,
+            String body,
+            String evidenceUrl,
+            OffsetDateTime createdAt
+    ) {
+    }
+
+    public record MessageThreadSummaryDto(
+            Integer vulnerabilityId,
+            String internalCode,
+            String cveId,
+            String vulnerabilityTitle,
+            CvssSeverity severity,
+            BigDecimal cvssScore,
+            String status,
+            int messageCount,
+            String lastMessagePreview,
+            String lastSenderUsername,
+            OffsetDateTime lastMessageAt
+    ) {
+    }
+
+    public record MessageThreadDetailDto(
+            MessageThreadSummaryDto thread,
+            List<MessageItemDto> messages
+    ) {
+    }
+
+    public record MessageSendRequestDto(
+            @NotBlank @Size(min = 1, max = 2000) String body,
+            @Size(max = 255) String evidenceUrl
+    ) {
+    }
+
+    public record WsMessageFrameDto(
+            String type,
+            Integer vulnerabilityId,
+            MessageItemDto message,
+            MessageThreadSummaryDto thread,
+            OffsetDateTime timestamp
+    ) {
+    }
+
     public static CvssVersion parseCvssVersion(String rawVersion) {
         if (rawVersion == null || rawVersion.isBlank()) {
             throw new CvssCoherenceException("El campo cvss_version de la evaluación CVSS es obligatorio");
